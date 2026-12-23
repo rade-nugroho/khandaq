@@ -15,6 +15,7 @@ pub enum Jenis {
     ApiTanpaAset,
     Ritme,
     FileSensitif,
+    ArtefakAgen,
     AlatDikenal,
     BanyakDitolak,
     JalanObjek,
@@ -48,7 +49,7 @@ pub enum Tahap {
 impl Jenis {
     pub const SEMUA: &'static [Jenis] = &{
         use Jenis::*;
-        [PathKontrol, BanyakPath404, BorongJs, PetaSumber, ApiTanpaAset, Ritme, FileSensitif, AlatDikenal, BanyakDitolak, JalanObjek, ObjekBerurutan, PanenData, PanenRuteBaru, SesiPindahKlien, TebakSandi, SemprotSandi, DaftarLaluProbe, Payload, TokenPalsu, Umpan, KunciUmpan, AlertWazuh, BanyakTahap, Terhubung, SidikPanas, SaranAi]
+        [PathKontrol, BanyakPath404, BorongJs, PetaSumber, ApiTanpaAset, Ritme, FileSensitif, ArtefakAgen, AlatDikenal, BanyakDitolak, JalanObjek, ObjekBerurutan, PanenData, PanenRuteBaru, SesiPindahKlien, TebakSandi, SemprotSandi, DaftarLaluProbe, Payload, TokenPalsu, Umpan, KunciUmpan, AlertWazuh, BanyakTahap, Terhubung, SidikPanas, SaranAi]
     };
     pub fn info(self) -> (&'static str, f64, Tahap) {
         use Jenis::*;
@@ -57,6 +58,7 @@ impl Jenis {
             PathKontrol => ("mengecek path yang pasti tidak ada", 25.0, Pengintaian),
             BanyakPath404 => ("banyak path 404 berbeda", 35.0, Pengintaian),
             FileSensitif => ("mencari file rahasia", 30.0, Pengintaian),
+            ArtefakAgen => ("mengambil artefak yang dijalankan agen (.pyc, pickle, paket)", 35.0, Pengintaian),
             AlatDikenal => ("nama tool penyerang", 25.0, Pengintaian),
             BorongJs => ("memborong JavaScript tanpa aset lain", 25.0, Pemetaan),
             PetaSumber => ("mengambil source map", 20.0, Pemetaan),
@@ -350,6 +352,18 @@ pub fn sekali_lihat(r: &Req) -> Vec<(Jenis, String)> {
     if let Some(p) = FILE.iter().find(|p| path.contains(**p)) {
         out.push((Jenis::FileSensitif, p.to_string()));
     }
+    // Artifacts an autonomous agent fetches to run, not to read: Python bytecode,
+    // pickles, installable packages. A browser never asks for these. ArtexPot turns
+    // this reflex into a trap; here it is only a signal and nothing is served back.
+    // The query string is already stripped, so match the real extension.
+    let artefak = if path.contains("/__pycache__/") {
+        Some("__pycache__")
+    } else {
+        [".pyc", ".pkl", ".pickle", ".whl", ".egg"].into_iter().find(|e| path.ends_with(e))
+    };
+    if let Some(p) = artefak {
+        out.push((Jenis::ArtefakAgen, p.trim_start_matches('.').to_string()));
+    }
     const KONTROL: &[&str] = &["nonexist", "notexist", "not-exist", "doesnotexist", "does-not-exist", "/zzz", "randomstring"];
     if let Some(p) = KONTROL.iter().find(|p| path.contains(**p)) {
         out.push((Jenis::PathKontrol, p.to_string()));
@@ -411,6 +425,11 @@ mod tests {
     fn single_request_signals() {
         assert_eq!(kinds(&req("/api/x?q=%2527%20OR%201=1", "", None)), [Jenis::Payload]);
         assert_eq!(kinds(&req("/.env", "", None)), [Jenis::FileSensitif]);
+        assert_eq!(kinds(&req("/static/__pycache__/app.cpython-311.pyc", "", None)), [Jenis::ArtefakAgen]);
+        assert_eq!(kinds(&req("/media/report.pkl", "", None)), [Jenis::ArtefakAgen]);
+        assert_eq!(kinds(&req("/files/nebusec_signer-1.0-py3-none-any.whl", "", None)), [Jenis::ArtefakAgen]);
+        // A page whose query mentions such a name is left alone.
+        assert!(kinds(&req("/cari?name=notes.pickle", "Mozilla/5.0", None)).is_empty());
         assert_eq!(kinds(&req("/artx-nonexistent-1", "", None)), [Jenis::PathKontrol]);
         // {"alg":"none"} and {"alg":"nOnE"}
         for h in ["eyJhbGciOiJub25lIn0", "eyJhbGciOiJuT25FIn0"] {

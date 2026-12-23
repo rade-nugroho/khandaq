@@ -102,6 +102,7 @@ Batasnya:
 | Deteksi: menyapu banyak API tanpa memuat halaman | D3-RAPA Resource Access Pattern Analysis |
 | Deteksi: ritme request seperti mesin | D3-PMAD Protocol Metadata Anomaly Detection |
 | Deteksi: mencari file rahasia | D3-RAPA Resource Access Pattern Analysis |
+| Deteksi: mengambil artefak yang dijalankan agen (.pyc, pickle, paket) | D3-RAPA Resource Access Pattern Analysis |
 | Deteksi: nama tool penyerang | D3-PMAD Protocol Metadata Anomaly Detection |
 | Deteksi: ditolak di banyak endpoint | D3-RAPA Resource Access Pattern Analysis |
 | Deteksi: mencoba banyak ID objek yang ditolak | D3-RAPA Resource Access Pattern Analysis |
@@ -125,6 +126,8 @@ Batasnya:
 | Aksi: memblokir | D3-ITF Inbound Traffic Filtering |
 | Aksi: mencabut sesi | D3-ANCI Authentication Cache Invalidation |
 | Aksi: mengisolasi container | D3-NI Network Isolation |
+
+Deteksi "mengambil artefak yang dijalankan agen" diambil dari perilaku yang dipetakan [ArtexPot](https://github.com/NebuSec/ArtexPot) (lisensi PolyForm Noncommercial, tidak ada kodenya di sini): agen seperti ARTEX mengambil `.pyc`, pickle, atau paket lalu menjalankannya. Khandaq cuma menandai pengambilannya; tidak ada umpan yang berjalan di sisi lawan.
 
 ## Umpan ke MITRE Engage
 
