@@ -1,2 +1,4 @@
 /target
 /state
+.env
+panel/node_modules

@@ -5,6 +5,7 @@ use crate::detect::*;
 use crate::forensik::{Dijawab, Forensik};
 use crate::graph::Graph;
 use crate::json::Value;
+use crate::lalu::Lalu;
 use crate::model::*;
 use crate::parse::LogEvent;
 use crate::tahan::*;
@@ -71,6 +72,9 @@ pub struct Otak {
     /// gate already answered itself and must not count twice.
     pub ada_gerbang: bool,
     pub baris_tanpa_id: u64,
+    pub lalu: Lalu,
+    /// The model that is asked about grey cases, for the panel. None: not looked up yet.
+    pub ai: Option<Value>,
 }
 
 /// shortcut: hard caps on tracked clients; past them the longest idle go first.
@@ -107,6 +111,8 @@ impl Otak {
             berikut: 1,
             ada_gerbang: true,
             baris_tanpa_id: 0,
+            lalu: Lalu::muat(&Value::Null, 0),
+            ai: None,
         }
     }
 
@@ -164,11 +170,13 @@ impl Otak {
     }
 
     fn putuskan(&mut self, r: Req, now: Ms) -> Putusan {
+        // Counted up before anything else: an excluded client that shared its number
+        // with the next request would lend that one its answer.
         let id = self.berikut;
+        self.berikut += 1;
         if self.penahan.dikecualikan(r.ip) {
             return Putusan::Lanjut(id);
         }
-        self.berikut += 1;
         let p = self.pelaku(&r);
         let path = clean(r.path(), 512);
 
@@ -199,9 +207,11 @@ impl Otak {
         }
         let tertanam = self.penipu.tertanam(&path);
         if tertanam {
+            // Linked first, so that the action this evidence causes can name it.
+            self.simpul(&p);
             self.graph.node(&format!("umpan:{path}"), "umpan", &path);
-            self.bukti(&p, Jenis::Umpan, path.clone(), now);
             self.graph.link(&p.id(), "terpancing", &format!("umpan:{path}"));
+            self.bukti(&p, Jenis::Umpan, path.clone(), now);
         }
 
         // Penahan: is something in force?
@@ -260,7 +270,7 @@ impl Otak {
                 let r = match req_id.and_then(|i| self.tunda.remove(&i)) {
                     Some(t) => t.req,
                     None if self.ada_gerbang => {
-                        self.baris_tanpa_id += 1;
+                        self.baris_tanpa_id += u64::from(req_id.is_none());
                         return;
                     }
                     None => {
@@ -537,6 +547,7 @@ impl Otak {
                 let n = format!("aksi:{id}");
                 self.graph.node(&n, "aksi", &format!("{} {}", a.nama(), a.target()));
                 self.graph.link(&a.target(), "ditahan_oleh", &n);
+                self.penahan.catat_rute(id, &a.target(), self.graph.disentuh(&a.target(), 20), now);
                 true
             }
             // Over the block budget: at least slow the client down.
@@ -585,6 +596,21 @@ impl Otak {
                 (p, v)
             })
             .collect()
+    }
+
+    /// Which model gets the case summaries. A change is audited, a restart is not.
+    pub fn ganti_ai(&mut self, ai: Value, now: Ms) {
+        if self.ai.as_ref().is_some_and(|a| *a != ai) {
+            self.penahan.catat_ai(&ai, now);
+        }
+        self.ai = Some(ai);
+    }
+
+    /// The clients under the most suspicion right now, held or not.
+    pub fn dicurigai(&self, now: Ms, n: usize) -> Value {
+        let mut v: Vec<_> = self.kasus.iter().map(|(p, k)| (k.skor(now), p, k)).filter(|x| x.0 >= 10.0).collect();
+        v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(b.1)));
+        Value::Arr(v.into_iter().take(n).map(|(s, p, k)| Value::obj().with("target", p.id()).with("skor", s.round()).with("bukti", clean(&k.alasan(), 400))).collect())
     }
 
     /// The model may raise a case, never lower one, never name a new target.
@@ -731,6 +757,19 @@ mod tests {
         for i in 0..40 {
             assert!(lewat(&mut o, req("198.51.100.7", "/api/umpan", None), 404, T + i));
         }
+    }
+
+    #[test]
+    fn the_audit_names_the_real_routes_and_decoys_an_attacker_touched() {
+        let mut o = otak(false);
+        let ip = "203.0.113.77";
+        lewat(&mut o, req(ip, "/api/x?q=1%27%20or%201=1--", None), 404, 0);
+        lewat(&mut o, req(ip, "/api/me", None), 401, 1);
+        lewat(&mut o, req(ip, "/api/umpan", None), 404, 2);
+        let v = o.penahan.jejak.iter().rev().find(|v| v.str_or("op", "") == "rute").expect("no route line in the audit");
+        let r: Vec<_> = v.get("rute").unwrap().as_array().unwrap().iter().map(|r| (r.str_or("cara", ""), r.str_or("rute", ""))).collect();
+        assert_eq!(v.str_or("target", ""), "ip:203.0.113.77");
+        assert_eq!(r, [("menyentuh", "/api/me"), ("terpancing", "/api/umpan")], "a made-up path must not be named");
     }
 
     #[test]

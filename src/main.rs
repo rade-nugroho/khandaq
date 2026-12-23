@@ -1,7 +1,7 @@
 use khandaq::detect::Aturan;
 use khandaq::forensik::{kemiripan, MIRIP};
 use khandaq::json::{self, Value};
-use khandaq::{gate, mitre, pindai, sim};
+use khandaq::{gate, mitre, panel, pindai, sim, tahan};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -16,7 +16,8 @@ const BANTUAN: &str = "Khandaq: AI-driven autonomous cyber-defense framework des
   khandaq status <state>              mode dan tindakan yang aktif
   khandaq forensik <state>            sidik perilaku penyerang yang terpancing
   khandaq mati|nyala <state>          tombol darurat: lepas semua tindakan, atau pasang lagi
-  khandaq batal <state> <id|semua>    batalkan tindakan dan anggap itu wajar";
+  khandaq batal <state> <id|semua>    batalkan tindakan dan anggap itu wajar
+  khandaq panel <state>               halaman web untuk operator, hanya di komputer ini";
 
 fn main() -> ExitCode {
     let a: Vec<String> = std::env::args().skip(1).collect();
@@ -37,12 +38,10 @@ fn main() -> ExitCode {
         }
         ["status", d] => std::fs::read_to_string(Path::new(d).join("status.json")).map(|s| println!("{s}")).map_err(|e| format!("{d}/status.json: {e}")),
         ["forensik", d] => std::fs::read_to_string(Path::new(d).join("forensik.jsonl")).map(|s| print!("{s}")).map_err(|e| format!("{d}/forensik.jsonl: {e}")),
-        ["mati", d] => tulis_tanda(d, "MATI"),
-        ["nyala", d] => match std::fs::remove_file(Path::new(d).join("MATI")) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
-            _ => Ok(()),
-        },
-        ["batal", d, id] if *id == "semua" || id.parse::<u64>().is_ok() => std::fs::create_dir_all(Path::new(d).join("batal")).map_err(|e| e.to_string()).and_then(|_| tulis_tanda(d, &format!("batal/{id}"))),
+        ["mati", d] => tahan::matikan(Path::new(d)),
+        ["nyala", d] => tahan::nyalakan(Path::new(d)),
+        ["batal", d, id] => tahan::minta_batal(Path::new(d), id),
+        ["panel", d] => panel::jalan(Path::new(d)),
         _ => Err(BANTUAN.into()),
     };
     match r {
@@ -52,15 +51,6 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-/// The running service looks for these files every second.
-fn tulis_tanda(d: &str, n: &str) -> Result<(), String> {
-    let d = Path::new(d);
-    if !d.join("status.json").exists() {
-        return Err(format!("{} bukan folder state Khandaq", d.display()));
-    }
-    std::fs::write(d.join(n), "").map_err(|e| e.to_string())
 }
 
 fn pindai_folder(d: &str) -> ExitCode {

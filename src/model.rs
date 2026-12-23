@@ -154,6 +154,12 @@ impl Cidr {
     }
 }
 
+impl std::fmt::Display for Cidr {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}/{}", self.net, self.bits)
+    }
+}
+
 /// `::ffff:1.2.3.4` and `1.2.3.4` must be one address, or the allowlist and the
 /// blocklist can both be dodged.
 pub fn canonical(ip: IpAddr) -> IpAddr {
