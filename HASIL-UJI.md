@@ -29,14 +29,17 @@ Forensik: 25 kasus terekam. Pasangan dari penyerang yang sama: 50 dari 50 dikena
 
 ## 2. Binary asli lewat HTTP (`uji/loopback.py`)
 
-Aplikasi contoh dan pengganti Traefik di 127.0.0.1. 12 dari 12 pemeriksaan lulus:
+Aplikasi contoh dan pengganti Traefik di 127.0.0.1. 13 dari 13 pemeriksaan lulus:
 
 - Menolak menahan sebelum belajar 24 jam.
-- Umpan dijawab dengan kunci palsu, dan pemakai kunci itu dari alamat lain tidak pernah sampai ke aplikasi lagi.
-- Akun login yang mengambil data orang lain dihentikan setelah 40 dari 100 data.
+- Umpan dijawab dengan kunci palsu dan tidak diteruskan ke aplikasi, dan pemakai kunci itu dari alamat lain tidak pernah sampai ke aplikasi lagi.
+- Akun login yang mengambil data orang lain dihentikan setelah 31 sampai 38 dari 100 data (enam kali jalan).
 - Staf tidak terganggu.
+- Jawaban Khandaq sendiri tidak dihitung sebagai baris log yang kehilangan nomor.
 - Tombol mati, nyala, dan batal bekerja dalam 1,5 detik.
-- Satu pemeriksaan butuh 0,29 ms (tengah) dan 0,75 ms (p99), satu per satu tanpa beban.
+- Satu pemeriksaan butuh 0,2 ms (tengah) dan 0,9 sampai 4,3 ms (p99), satu per satu tanpa beban.
+
+**Koreksi:** versi sebelumnya menjawab umpan dengan kode 200. Traefik asli akan meneruskan request itu ke aplikasi, jadi umpan dan kunci palsunya tidak pernah sampai ke penyerang. Uji ini dulu tetap lulus karena pengganti Traefik-nya ikut membaca header `X-Khandaq-Id`, padahal Traefik cuma melihat kode jawaban. Penggantinya sudah dibetulkan: kode lama gagal di tiga pemeriksaan, kode baru lulus semua. Simulasi di bagian 1 tidak lewat Traefik, jadi angkanya tidak berubah.
 
 ## 3. Penyetelan otomatis (`khandaq latih`)
 
@@ -60,14 +63,14 @@ Satu kali jalan per project, jadi ini bukti bahwa alurnya bekerja, bukan angka k
 ## Yang lolos
 
 1. **Kunci API bocor, 500 dari 500 data.** Satu request dengan kunci sah tidak bisa dibedakan dari pemilik aslinya. Yang menolong cuma `khandaq pindai` sebelum deploy dan mengganti kunci.
-2. **33 sampai 34 data per akun** sebelum pencurian lewat akun login dihentikan (40 di uji HTTP). Penyerang yang berhenti di bawah ambang tidak ketahuan.
+2. **33 sampai 34 data per akun** sebelum pencurian lewat akun login dihentikan (31 sampai 38 di uji HTTP). Penyerang yang berhenti di bawah ambang tidak ketahuan.
 3. **Tanpa masa belajar, pengguna wajar ikut diperlambat:** 43.152 dari 548.016 request. Karena itu ada kewajiban belajar 24 jam.
 4. **Forensik meleset 25 dari 75** kalau perencananya sama tapi kecepatan atau jumlah alamatnya diubah.
 
 ## Belum diuji
 
 - ARTEX asli. Salinan yang disusupi pernah dilaporkan, jadi kodenya cuma dibaca.
-- Traefik, Wazuh, dan Keycloak asli. Format lognya diuji dengan contoh baris saja.
+- Traefik, Wazuh, dan Keycloak asli. Format lognya diuji dengan contoh baris saja. Perilaku ForwardAuth diambil dari dokumentasi dan kode Traefik.
 - Model AI asli untuk menilai penyerang. Tidak ada kunci di lingkungan uji, jadi jalurnya diuji dengan server tiruan.
 - Perawat di project sungguhan, pull request lewat `gh` asli, dan project selain npm.
 - Lalu lintas asli, beban tinggi, dan serangan dari banyak akun dan alamat yang masing-masing diam di bawah ambang.

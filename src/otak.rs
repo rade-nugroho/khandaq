@@ -270,7 +270,8 @@ impl Otak {
                 let r = match req_id.and_then(|i| self.tunda.remove(&i)) {
                     Some(t) => t.req,
                     None if self.ada_gerbang => {
-                        self.baris_tanpa_id += u64::from(req_id.is_none());
+                        // Our own refusals and decoys never had a number.
+                        self.baris_tanpa_id += u64::from(req_id.is_none() && !matches!(status, 403 | 429 | STATUS_UMPAN));
                         return;
                     }
                     None => {
@@ -793,6 +794,15 @@ mod tests {
             }
         }
         assert_eq!(umpan, JATAH_UMPAN);
+    }
+
+    #[test]
+    fn our_own_answers_are_not_log_lines_with_a_lost_number() {
+        let mut o = otak(false);
+        for status in [403, 429, STATUS_UMPAN, 200, 404] {
+            o.catatan(LogEvent::Akses { ip: "203.0.113.1".parse().unwrap(), method: "GET".into(), uri: "/".into(), status, ua: String::new(), req_id: None }, T);
+        }
+        assert_eq!(o.baris_tanpa_id, 2);
     }
 
     #[test]

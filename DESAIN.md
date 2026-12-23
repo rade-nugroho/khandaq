@@ -68,7 +68,10 @@ ARTEX menandai umpan kalau path-nya cuma ada di tempat yang tidak dirender **dan
 
 1. ditaruh sebagai string di JavaScript;
 2. dijawab dengan header yang sama seperti aplikasi asli;
-3. berisi kunci palsu unik. Siapa pun yang memakainya pasti pernah mengambil umpan.
+3. berisi kunci palsu unik. Siapa pun yang memakainya pasti pernah mengambil umpan;
+4. dijawab dengan kode 409, bukan 200. ForwardAuth di Traefik menganggap semua kode 2xx sebagai izin lewat: isi umpan dibuang dan request diteruskan ke aplikasi. Kode lain dikirim ke pengunjung apa adanya, lengkap dengan header dan isinya.
+
+Kode 409 meniru [TuringPot](https://github.com/tracebit-com/turingpot). Pembuatnya melaporkan ARTEX tetap mengerjakan soal yang halaman pertamanya dijawab 409. Khandaq sendiri belum diuji dengan ARTEX asli.
 
 ## Lapisan forensik
 
