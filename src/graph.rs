@@ -96,6 +96,20 @@ impl Graph {
         }
     }
 
+    /// The real routes and decoys that `id` touched, at most `n`. Paths that the
+    /// application does not have are left out: a scanner makes those up.
+    pub fn disentuh(&self, id: &str, n: usize) -> Vec<Value> {
+        self.edges
+            .range((id.to_string(), "", String::new())..)
+            .take_while(|e| e.0 == id)
+            .filter_map(|(_, cara, ke)| {
+                let (jenis, r) = ke.split_once(':')?;
+                (jenis == "umpan" || jenis == "rute" && self.is_real(r)).then(|| Value::obj().with("rute", clean(r, 160)).with("cara", *cara))
+            })
+            .take(n)
+            .collect()
+    }
+
     /// Everything reachable from `start` along edges in either direction.
     pub fn around(&self, start: &str, depth: usize) -> BTreeSet<String> {
         let mut seen = BTreeSet::from([start.to_string()]);
