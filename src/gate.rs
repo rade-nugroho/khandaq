@@ -121,7 +121,7 @@ pub fn boleh_menahan(d: &Path, pantau: bool, now: Ms) -> Result<(), String> {
     let mulai: Option<Ms> = std::fs::read_to_string(&f).ok().and_then(|s| s.trim().parse().ok());
     if pantau {
         if mulai.is_none() {
-            std::fs::create_dir_all(d).and_then(|_| std::fs::write(&f, now.to_string())).map_err(|e| e.to_string())?;
+            std::fs::create_dir_all(d).and_then(|_| std::fs::write(&f, now.to_string())).map_err(|e| format!("folder state {}: {e}", d.display()))?;
         }
         return Ok(());
     }
@@ -133,7 +133,7 @@ pub fn boleh_menahan(d: &Path, pantau: bool, now: Ms) -> Result<(), String> {
 
 pub fn jalan(k: Konfig) -> Result<(), String> {
     boleh_menahan(&k.state, k.batas.pantau, now_ms())?;
-    let o = bangun(&k).map_err(|e| e.to_string())?;
+    let o = bangun(&k).map_err(|e| format!("folder state {}: {e}", k.state.display()))?;
     for f in k.log.clone() {
         let o = o.clone();
         std::thread::spawn(move || ikuti(&f, &o));
@@ -386,6 +386,21 @@ mod tests {
         assert!(p(r#"{"ip_dikecualikan":["10.0.0.0/99"]}"#).is_some());
         assert!(p(r#"{"gerbang":true}"#).unwrap().contains("proxy"));
         assert!(Konfig::dari(&Value::obj()).unwrap().batas.pantau);
+    }
+
+    #[test]
+    fn an_unusable_state_folder_is_named() {
+        let k = konfig(true, "state-rusak");
+        let d = k.state.clone();
+        let sebut = |k: &Konfig| jalan(k.clone()).unwrap_err().contains(&*d.to_string_lossy());
+        // A plain file where the folder should be, then one where its subfolder should be.
+        std::fs::write(&d, "").unwrap();
+        assert!(sebut(&k));
+        std::fs::remove_file(&d).unwrap();
+        std::fs::create_dir(&d).unwrap();
+        std::fs::write(d.join("batal"), "").unwrap();
+        assert!(sebut(&k));
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

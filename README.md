@@ -51,4 +51,10 @@ Rute umpan di `umpan` harus ditanam sebagai string di JavaScript aplikasi, misal
 | `KHANDAQ_LLM_MODEL` | Ganti model |
 | `KHANDAQ_LLM_URL` | Ganti alamat API |
 
+Salin `.env.example` jadi `.env` dan isi di sana. Khandaq tidak membaca `.env` sendiri, jadi muat dulu lewat shell:
+
+```sh
+(set -a; . ./.env; exec ./target/release/khandaq jalan khandaq.json)
+```
+
 AI cuma ditanya soal kasus skor 25 sampai 70, dan cuma bisa menaikkan kecurigaan. Path dan IP ikut terkirim; token dan cookie disamarkan dulu. Model bawaannya mewajibkan data disimpan 30 hari di penyedia, jadi ganti modelnya kalau itu tidak boleh.
