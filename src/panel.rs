@@ -2,12 +2,15 @@
 //! files as the command line, from its own process, so it can never hold up the
 //! gate. There is no login: it listens on loopback only.
 
+use crate::bedah;
 use crate::detect::Jenis;
 use crate::gate::{kepala, tulis};
 use crate::json::{self, Value};
 use crate::llm::{self, Llm};
+use crate::mirip;
 use crate::mitre;
 use crate::model::{now_ms, Subject, MIN};
+use crate::pindai;
 use crate::tahan::{self, Aksi};
 use std::io::{ErrorKind, Read, Seek, SeekFrom};
 use std::net::{TcpListener, TcpStream};
@@ -48,12 +51,14 @@ fn tangani(mut s: TcpStream, d: &Path) -> std::io::Result<()> {
     let Some((cara, jalur, h, mut b)) = kepala(&mut s)? else { return Ok(()) };
     let satu = |n: &str| h.iter().find(|x| x.0 == n).map_or("", |x| x.1.as_str());
     let n = satu("content-length").parse().unwrap_or(0);
-    if n > MAKS_ISI {
+    // Only a file to look into may be large. It comes from the browser: this page
+    // must not become a way to read any file on the server.
+    if n > if jalur.starts_with("/api/bedah") { pindai::MAX as usize + MAKS_ISI } else { MAKS_ISI } {
         return tulis(&s, 413, &[], "");
     }
     let kurang = n.saturating_sub(b.len());
     (&mut s).take(kurang as u64).read_to_end(&mut b)?;
-    let (status, jenis, isi) = jawab(d, &cara, &jalur, satu("host"), satu("origin"), &String::from_utf8_lossy(&b));
+    let (status, jenis, isi) = jawab(d, &cara, &jalur, satu("host"), satu("origin"), &b);
     let header = [
         ("Content-Type", jenis),
         ("Cache-Control", "no-store"),
@@ -64,7 +69,7 @@ fn tangani(mut s: TcpStream, d: &Path) -> std::io::Result<()> {
     tulis(&s, status, &header.map(|(k, v)| (k.to_string(), v.to_string())), &isi)
 }
 
-fn jawab(d: &Path, cara: &str, jalur: &str, host: &str, origin: &str, isi: &str) -> Jawaban {
+fn jawab(d: &Path, cara: &str, jalur: &str, host: &str, origin: &str, isi: impl AsRef<[u8]>) -> Jawaban {
     // The browser of the operator also visits other sites. A name that merely
     // resolves here must not read the state, nor another origin press a button.
     let nama = host.rsplit_once(':').map_or(host, |x| x.0);
@@ -79,6 +84,7 @@ fn jawab(d: &Path, cara: &str, jalur: &str, host: &str, origin: &str, isi: &str)
         Ok(()) => (200, TEKS, String::new()),
         Err(e) => (500, TEKS, e),
     };
+    let (b, isi) = (isi.as_ref(), || String::from_utf8_lossy(isi.as_ref()));
     match (cara, jalur) {
         ("GET", "/api/status") => data(keadaan(d)),
         ("GET", "/api/riwayat") => data(ekor(&d.join("audit.jsonl"), 500)),
@@ -92,16 +98,25 @@ fn jawab(d: &Path, cara: &str, jalur: &str, host: &str, origin: &str, isi: &str)
         ("GET", "/api/kemampuan") => data(Ok(kemampuan())),
         ("GET", "/api/berkas") => data(isi_folder(d).map_err(|e| e.to_string())),
         ("GET", "/api/llm") => data(Llm::muat(d).map(|l| l.map_or(Value::Null, |l| l.ringkas().with("dari_panel", d.join("llm.json").exists())))),
-        ("POST", "/api/llm") => tombol(json::parse(isi).map_err(|e| e.to_string()).and_then(|v| Llm::simpan(d, &v))),
+        ("POST", "/api/llm") => tombol(json::parse(&isi()).map_err(|e| e.to_string()).and_then(|v| Llm::simpan(d, &v))),
         ("POST", "/api/llm/hapus") => tombol(std::fs::remove_file(d.join("llm.json")).map_err(|e| e.to_string())),
         ("POST", "/api/llm/tes") => data(tes(d)),
-        ("POST", "/api/tanya") => data(obrol(d, isi)),
+        ("POST", "/api/tanya") => data(obrol(d, &isi())),
+        ("POST", "/api/bedah") => data(baris_pertama(b).map(|(nama, b)| bedah::laporan(Path::new(nama), b))),
+        ("POST", "/api/bedah/cari") => data(baris_pertama(b).and_then(|(pola, b)| bedah::cari(b, pola)).map(|v| Value::Arr(v.into_iter().map(|p| (p as i64).into()).collect()))),
+        ("POST", "/api/mirip") => data(baris_pertama(b).and_then(|(x, y)| mirip::banding(x, std::str::from_utf8(y).unwrap_or("").trim()).ok_or("itu bukan hash ssdeep".into())).map(|n| (n as i64).into())),
         ("POST", "/api/mati") => tombol(tahan::matikan(d)),
         ("POST", "/api/nyala") => tombol(tahan::nyalakan(d)),
         ("POST", p) if p.starts_with("/api/batal/") => tombol(tahan::minta_batal(d, &p["/api/batal/".len()..])),
         ("GET", p) => HALAMAN.iter().find(|h| h.0 == p).map_or((404, TEKS, String::new()), |h| (200, h.1, h.2.into())),
         _ => (404, TEKS, String::new()),
     }
+}
+
+/// A name or a pattern on the first line, and what it is about below it.
+fn baris_pertama(b: &[u8]) -> Result<(&str, &[u8]), String> {
+    let i = b.iter().position(|c| *c == b'\n').ok_or("baris pertama tidak ada")?;
+    Ok((std::str::from_utf8(&b[..i]).map_err(|e| e.to_string())?, &b[i + 1..]))
 }
 
 /// `sekarang` is this machine's clock: through a tunnel, the browser's may differ.
@@ -298,6 +313,22 @@ mod tests {
         assert_eq!(ke("POST", "/api/tanya", r#"[{"dari":"ai","isi":"x"}]"#).0, 500, "the last word must be the operator's");
         assert_eq!(ke("POST", "/api/llm/hapus", "").0, 200);
         assert!(!d.join("llm.json").exists());
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_file_is_looked_into_without_being_kept() {
+        let d = folder("bedah");
+        let ke = |p: &str, isi: &[u8]| jawab(&d, "POST", p, SINI, ASAL, isi);
+        assert_eq!(jawab(&d, "POST", "/api/bedah", SINI, "http://jahat.example", "a\n").0, 403);
+        let (s, _, t) = ke("/api/bedah", b"foto.jpg\n\xff\xd8<?php system(1);");
+        assert!(s == 200 && t.contains("tapi ada kode PHP di posisi 0x2") && t.contains("\"ukuran\":18"), "{t}");
+        assert_eq!(ke("/api/bedah/cari", b"hex:0a 00\n\n\0\n\0"), (200, JSON, "[0,2]".into()));
+        assert_eq!(ke("/api/mirip", b"3:abcdefgh:a\n3:abcdefgh:a\n"), (200, JSON, "100".into()));
+        for (p, isi) in [("/api/bedah", &b"tanpa baris"[..]), ("/api/bedah/cari", b"\nabc"), ("/api/mirip", b"3:a:b\nx")] {
+            assert_eq!(ke(p, isi).0, 500, "{p}");
+        }
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1, "nothing is stored");
         std::fs::remove_dir_all(d).unwrap();
     }
 

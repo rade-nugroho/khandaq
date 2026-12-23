@@ -29,6 +29,7 @@ import {
   Cable,
   CircleUser,
   ClipboardCheck,
+  FileSearch,
   Fingerprint,
   FolderOpen,
   History,
@@ -52,6 +53,7 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
+import {BedahBerkas} from './bedah';
 import {LaluLintas, Perintah, RekamanAi} from './bukti';
 import {Dashboard} from './dashboard';
 import {AKSI, Jeda, MODE, PUTUS, keTarget, modeKini, sasaran, tekan, useData, waktu, type Aktif, type Keadaan} from './data';
@@ -77,6 +79,7 @@ const HALAMAN = {
   rute: {judul: 'Rute', ikon: Route, ket: 'Rute aplikasi yang dipelajari Khandaq, dan siapa saja yang ditindak setelah menyentuhnya.'},
   'lalu-lintas': {judul: 'Lalu lintas', ikon: Activity, ket: 'Request yang lewat, dan bagaimana Khandaq menjawabnya.'},
   forensik: {judul: 'Forensik', ikon: Fingerprint, ket: 'Kebiasaan penyerang yang menyentuh umpan. Yang dikenali alatnya, bukan orangnya.'},
+  bedah: {judul: 'Bedah file', ikon: FileSearch, ket: 'Lihat isi sebenarnya dari file yang mencurigakan, tanpa membukanya.'},
   perintah: {judul: 'Perintah', ikon: SquareTerminal, ket: 'Perintah yang ditulis Khandaq tapi tidak dijalankannya. Kamu yang memutuskan.'},
   'rekaman-ai': {judul: 'Rekaman AI', ikon: Radio, ket: 'Semua pertanyaan Khandaq ke model AI, jawabannya, dan berapa token yang dipakai.'},
   llm: {judul: 'LLM', ikon: BrainCircuit, ket: 'Model AI milik kamu, dan berapa banyak dipakainya.'},
@@ -99,7 +102,7 @@ type Halaman = keyof typeof HALAMAN;
 const MENU: [string, Halaman[]][] = [
   ['Ringkasan', ['dashboard', 'tanya']],
   ['Pertahanan', ['tindakan', 'riwayat', 'rute']],
-  ['Bukti', ['lalu-lintas', 'forensik', 'perintah', 'rekaman-ai']],
+  ['Bukti', ['lalu-lintas', 'forensik', 'bedah', 'perintah', 'rekaman-ai']],
   ['AI dan kemampuan', ['llm', 'agent', 'deteksi', 'alat']],
   ['Pagar', ['aturan', 'pengecualian', 'keputusan']],
   ['Administrasi', ['sumber-log', 'log', 'berkas', 'notifikasi']],
@@ -245,6 +248,7 @@ function Panel({atur, simpanAtur, profil, simpanProfil, jejak, simpanJejak}: Pan
     rute: () => <Rute />,
     'lalu-lintas': () => <LaluLintas k={k} />,
     forensik: () => <Forensik />,
+    bedah: () => <BedahBerkas />,
     perintah: () => <Perintah k={k} />,
     'rekaman-ai': () => <RekamanAi />,
     llm: () => <HalamanLlm k={k} />,
@@ -439,6 +443,16 @@ const TEKS = {
   '@astryx.codeBlock.copyCode': 'Salin',
   '@astryx.codeBlock.copied': 'Tersalin',
   '@astryx.codeBlock.copyFailed': 'Gagal menyalin.',
+  '@astryx.fileInput.clearLabel': 'Hapus {label}',
+  '@astryx.fileInput.dropHint': 'Taruh file di sini',
+  '@astryx.fileInput.errorMaxSize': '"{fileName}" lebih besar dari {maxSize}. Pakai khandaq bedah di terminal.',
+  '@astryx.fileInput.fileSelected': '1 file dipilih: {fileName}',
+  '@astryx.fileInput.placeholder': 'Pilih file',
+  '@astryx.fileInput.triggerWithFiles': '{label}, {fileNames}',
+  '@astryx.pagination.first': 'Halaman pertama',
+  '@astryx.pagination.last': 'Halaman terakhir',
+  '@astryx.pagination.pageLabel': 'Halaman',
+  '@astryx.pagination.goToPageInput': 'Nomor halaman',
   '@astryx.pagination.label': 'Halaman tabel',
   '@astryx.pagination.next': 'Halaman berikutnya',
   '@astryx.pagination.previous': 'Halaman sebelumnya',

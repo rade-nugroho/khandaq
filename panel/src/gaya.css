@@ -127,14 +127,84 @@
 /* Charts. The three steps are checked for contrast and color blindness on both cards. */
 .seri-0 {
   background: light-dark(#5fb8ae, #1b7a71);
+  fill: light-dark(#5fb8ae, #1b7a71);
 }
 
 .seri-1 {
   background: light-dark(#0f766e, #2dd4bf);
+  fill: light-dark(#0f766e, #2dd4bf);
 }
 
 .seri-2 {
   background: light-dark(#0a2e2b, #ccfbf1);
+  fill: light-dark(#0a2e2b, #ccfbf1);
+}
+
+/* Zero bytes are drawn as nothing: a gray was too close to the first step. */
+.seri-3,
+.susunan {
+  box-shadow: inset 0 0 0 1px var(--color-border-emphasized);
+}
+
+.jalur {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.jalur .padat {
+  fill: var(--color-accent-muted);
+}
+
+.jalur .tepi {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.susunan {
+  block-size: 40px;
+  margin-block-start: 8px;
+}
+
+/* Beside the pointer: above the chart, the card would cut it off. */
+.peta-file .keterangan {
+  inset-block: 0 auto;
+  transform: none;
+}
+
+.petunjuk-peta {
+  cursor: pointer;
+}
+
+.penunjuk {
+  position: absolute;
+  inset-block: 0;
+  background: var(--color-text-primary);
+  opacity: 0.25;
+}
+
+.hex {
+  overflow-x: auto;
+  font: 13px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.hex > div {
+  display: grid;
+  grid-template-columns: 11ch 49ch 16ch;
+  gap: 1ch;
+  white-space: pre;
+}
+
+.hex .di {
+  color: var(--color-text-secondary);
+}
+
+.hex mark {
+  border-radius: 3px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
 .grafik-tunggal .seri-0 {

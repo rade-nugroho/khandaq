@@ -16,7 +16,7 @@ cargo build --release
 ./target/release/khandaq uji                              # 12 penyerang simulasi, di memori
 python3 uji/loopback.py target/release/khandaq            # binary asli lewat HTTP di 127.0.0.1
 python3 uji/perawat.py target/release/khandaq             # Perawat di repo git sementara, AI tiruan
-./target/release/khandaq pindai /folder/hasil-build       # rahasia bocor dan source map
+./target/release/khandaq pindai /folder/hasil-build       # rahasia bocor, source map, file menyamar
 ```
 
 ## Perintah
@@ -24,7 +24,9 @@ python3 uji/perawat.py target/release/khandaq             # Perawat di repo git 
 | Perintah | Gunanya |
 |---|---|
 | `jalan <khandaq.json>` | Jalankan gerbang dan pembaca log |
-| `pindai <folder>` | Cari rahasia bocor dan source map. Keluar dengan kode 2 kalau ada temuan, jadi bisa menggagalkan CI |
+| `pindai <folder>` | Cari rahasia bocor, source map, dan file yang menyamar. Keluar dengan kode 2 kalau ada temuan, jadi bisa menggagalkan CI |
+| `bedah <file>` | Jenis asli, isi tersembunyi, entropi, dan hash sebuah file. [Pilihannya](#bedah-file) |
+| `mirip <file\|folder> [daftar]` | Hash kemiripan seperti ssdeep, atau cari yang mirip dengan file di daftar |
 | `rawat <rawat.json>` | Cari paket yang punya celah atau usang, perbarui, uji, lalu gabung atau ajukan |
 | `uji` | Sparring di memori |
 | `latih [--simpan <state>]` | Setel ambang dari serangan yang lolos |
@@ -47,7 +49,7 @@ Buka http://127.0.0.1:9798. Jalankan sebagai pengguna yang sama dengan `khandaq 
 |---|---|
 | Ringkasan | Dashboard dengan grafik 24 jam sampai 30 hari, dan Tanya AI |
 | Pertahanan | Tindakan, Riwayat, Rute (peta yang node-nya bisa digeser) |
-| Bukti | Lalu lintas, Forensik, Perintah yang disiapkan, Rekaman AI |
+| Bukti | Lalu lintas, Forensik, Bedah file, Perintah yang disiapkan, Rekaman AI |
 | AI dan kemampuan | LLM, Agent, Deteksi, Alat |
 | Pagar | Aturan, Pengecualian, Keputusan |
 | Administrasi | Sumber log, Log, Berkas, Notifikasi browser |
@@ -68,6 +70,27 @@ Halamannya sudah ikut di dalam binary. Node cuma dibutuhkan kalau `panel/` diuba
 ```sh
 cd panel && npm ci && npm run build && cd .. && cargo build --release
 ```
+
+## Bedah file
+
+Untuk file yang mencurigakan, misalnya foto kiriman pengguna yang ternyata berisi kode. File cuma dibaca: tidak dijalankan, tidak dibongkar, tidak diubah.
+
+```sh
+khandaq bedah foto.jpg                          # jenis asli, yang ditempel di dalamnya, entropi, hash
+khandaq bedah foto.jpg teks                     # semua teks yang terbaca
+khandaq bedah foto.jpg hex 0x5040               # byte mulai dari posisi itu
+khandaq bedah foto.jpg cari 'hex:4d 5a ?? 00'   # atau teks biasa, huruf besar kecil sama saja
+khandaq bedah foto.jpg beda asli.jpg            # di mana bedanya, dan seberapa mirip
+```
+
+`mirip` menemukan file yang sudah diubah sedikit, yang lolos dari pencocokan hash biasa. Daftarnya sama dengan daftar ssdeep, jadi daftar dari orang lain langsung bisa dipakai:
+
+```sh
+khandaq mirip /folder/file-jahat > jahat.txt    # buat daftar
+khandaq mirip /var/www/uploads jahat.txt        # kode 2 kalau ada yang mirip
+```
+
+Semuanya juga ada di halaman Bedah file di panel, untuk file sampai 20 MB. Di terminal, `bedah` menerima sampai 512 MB. `mirip` pada folder melewati file yang lebih besar dari 20 MB.
 
 ## Urutan pasang
 
