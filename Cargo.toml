@@ -1,0 +1,10 @@
+[package]
+name = "khandaq"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.85"
+description = "AI-driven autonomous cyber-defense framework designed to automate defensive security"
+
+[profile.release]
+debug = 1

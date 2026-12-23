@@ -1,0 +1,16 @@
+# Belum dicoba di Traefik asli. Pasang hanya di satu aplikasi uji dulu.
+http:
+  middlewares:
+    khandaq:
+      forwardAuth:
+        address: http://khandaq:9797/periksa
+        trustForwardHeader: false   # true hanya kalau Traefik ada di belakang CDN yang dipercaya
+        authResponseHeaders: [X-Khandaq-Id]
+# Di konfigurasi statis:
+# accessLog:
+#   filePath: /log/traefik/access.log
+#   format: json
+#   fields:
+#     headers:
+#       defaultMode: drop
+#       names: {User-Agent: keep, X-Khandaq-Id: keep}

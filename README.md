@@ -1,1 +1,54 @@
-# khandaq
+# Khandaq
+
+AI-driven autonomous cyber-defense framework designed to automate defensive security.
+
+Khandaq bertahan otomatis dari agent penyerang seperti ARTEX: membaca pola request, memasang umpan, memperlambat, memblokir, dan mencabut sesi. Tidak ada serangan balik.
+
+**Status:** v0.1, baru diuji lokal. Belum terpasang di server mana pun dan belum pernah diuji lawan ARTEX asli. Hasilnya di [HASIL-UJI.md](HASIL-UJI.md), desainnya di [DESAIN.md](DESAIN.md).
+
+## Coba di komputer sendiri
+
+Butuh Rust 1.85+. Tidak ada paket luar.
+
+```sh
+cargo test
+cargo build --release
+./target/release/khandaq uji                              # 12 penyerang simulasi, di memori
+python3 uji/loopback.py target/release/khandaq            # binary asli lewat HTTP di 127.0.0.1
+./target/release/khandaq pindai /folder/hasil-build       # rahasia bocor dan source map
+```
+
+## Perintah
+
+| Perintah | Gunanya |
+|---|---|
+| `jalan <khandaq.json>` | Jalankan gerbang dan pembaca log |
+| `pindai <folder>` | Cari rahasia bocor dan source map. Keluar dengan kode 2 kalau ada temuan, jadi bisa menggagalkan CI |
+| `uji` | Sparring di memori |
+| `latih [--simpan <state>]` | Setel ambang dari serangan yang lolos |
+| `status <state>` | Mode dan tindakan yang aktif |
+| `forensik <state>` | Sidik perilaku penyerang yang terpancing |
+| `mati <state>` / `nyala <state>` | Lepas semua tindakan, atau pasang lagi |
+| `batal <state> <id\|semua>` | Batalkan tindakan dan anggap itu wajar |
+| `mitre` | Tabel D3FEND dan Engage |
+
+## Urutan pasang
+
+Mulai dari `examples/khandaq.json`. Jangan lompat tahap.
+
+1. **Pantau lewat log** (`gerbang: false, pantau: true`). Tidak menyentuh lalu lintas sama sekali.
+2. **Pantau lewat gerbang** (`gerbang: true, pantau: true`) di satu aplikasi uji, dengan `examples/traefik-dynamic.yml`. Biarkan minimal 24 jam, lebih baik satu minggu kerja.
+3. **Baca `rute.json`.** Angka `kebiasaan` adalah jumlah data terbanyak yang diambil satu pengguna. Kalau ada yang janggal, bisa jadi ada penyerang di masa belajar.
+4. **Tahan** (`pantau: false`). Khandaq menolak mulai kalau belum belajar 24 jam atau `ip_dikecualikan` kosong.
+
+Rute umpan di `umpan` harus ditanam sebagai string di JavaScript aplikasi, misalnya di objek konfigurasi yang tidak dipakai. Pastikan path-nya tidak bentrok dengan rute asli.
+
+## Pendapat AI (opsional)
+
+| Variabel | Isi |
+|---|---|
+| `ANTHROPIC_API_KEY` | Tanpa ini, Khandaq jalan dengan aturan saja |
+| `KHANDAQ_LLM_MODEL` | Ganti model |
+| `KHANDAQ_LLM_URL` | Ganti alamat API |
+
+AI cuma ditanya soal kasus skor 25 sampai 70, dan cuma bisa menaikkan kecurigaan. Path dan IP ikut terkirim; token dan cookie disamarkan dulu. Model bawaannya mewajibkan data disimpan 30 hari di penyedia, jadi ganti modelnya kalau itu tidak boleh.
