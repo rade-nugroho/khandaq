@@ -16,7 +16,7 @@ pub fn deteksi(j: Jenis) -> Option<Kode> {
     const LOGIN: Kode = ("D3-ANET", "Authentication Event Thresholding");
     const META: Kode = ("D3-PMAD", "Protocol Metadata Anomaly Detection");
     Some(match j {
-        PathKontrol | BanyakPath404 | FileSensitif | BorongJs | PetaSumber | ApiTanpaAset | BanyakDitolak | JalanObjek | ObjekBerurutan => POLA,
+        PathKontrol | BanyakPath404 | FileSensitif | ArtefakAgen | BorongJs | PetaSumber | ApiTanpaAset | BanyakDitolak | JalanObjek | ObjekBerurutan => POLA,
         PanenData | PanenRuteBaru => ("D3-UBA", "User Behavior Analysis"),
         Payload | TokenPalsu => ISI,
         Ritme | AlatDikenal | SidikPanas => META,
