@@ -11,6 +11,7 @@ pub mod model;
 pub mod otak;
 pub mod parse;
 pub mod pindai;
+pub mod rawat;
 pub mod sim;
 pub mod tahan;
 pub mod umpan;

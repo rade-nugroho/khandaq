@@ -9,6 +9,7 @@ const BANTUAN: &str = "Khandaq: AI-driven autonomous cyber-defense framework des
 
   khandaq jalan <khandaq.json>        jalankan gerbang dan pembaca log
   khandaq pindai <folder>             cari rahasia bocor dan source map
+  khandaq rawat <rawat.json>          cari paket usang, perbarui, uji, lalu gabung atau ajukan
   khandaq uji                         sparring di memori, hasilnya dalam markdown
   khandaq latih [--simpan <state>]    setel ambang dari serangan yang lolos
   khandaq mitre                       tabel D3FEND dan Engage
@@ -23,6 +24,7 @@ fn main() -> ExitCode {
     let r = match a.as_slice() {
         ["jalan", f] => gate::Konfig::baca(Path::new(f)).and_then(gate::jalan),
         ["pindai", d] => return pindai_folder(d),
+        ["rawat", f] => khandaq::rawat::Konfig::baca(Path::new(f)).and_then(khandaq::rawat::jalan),
         ["uji"] => {
             uji();
             Ok(())
