@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {pecahAlasan, sejakJam, type Lalu} from './src/data.ts';
-import {kolomkan, skala, terbanyak} from './src/hitung.ts';
+import {barisHex, beda, kolomkan, skala, susunan, terbanyak} from './src/hitung.ts';
 
 const JAM = 3_600_000;
 
@@ -31,4 +31,18 @@ test('reasons are split without the details an attacker may have written', () =>
   const v = pecahAlasan('skor 70: menebak sandi satu akun (akun a, b), payload serangan');
   assert.deepEqual(v, ['Menebak sandi satu akun', 'Payload serangan']);
   assert.deepEqual(terbanyak([...v, 'Payload serangan'], 1), [{nama: 'Payload serangan', nilai: 2}]);
+});
+
+test('a file is laid out by kind of byte, marked and compared without losing a byte', () => {
+  const b = Uint8Array.from([...'MZ\0\x01Khandaq siap'].map(c => c.charCodeAt(0)).concat(0xff, 0xfe));
+  assert.deepEqual(susunan(b, 4), [[0.5, 0.25, 0, 0.25], [1, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0], [0, 0, 1, 0]]);
+  // Marked across the end of a row.
+  const baris = barisHex(b, 0, 512, 15, 2);
+  assert.deepEqual(baris.map(x => x.teks), [['MZ..Khandaq sia', 'p', ''], ['', '.', '.']]);
+  assert.deepEqual(baris[1], {di: 16, hex: ['', 'ff ', 'fe '], teks: ['', '.', '.']});
+  assert.deepEqual(barisHex(b, 0, 16, 40, 3)[0].teks, ['MZ..Khandaq siap', '', '']);
+  const teks = (s: string) => new TextEncoder().encode(s);
+  assert.deepEqual(beda(teks('abcdef'), teks('aXXdeYzz')), {tempat: 2, byte: 5, awal: [{di: 1, n: 2}, {di: 5, n: 3}]});
+  assert.deepEqual(beda(teks('a-a-a'), teks('b-b-b'), 2), {tempat: 3, byte: 3, awal: [{di: 0, n: 1}, {di: 2, n: 1}]});
+  assert.equal(beda(b, b).tempat, 0);
 });

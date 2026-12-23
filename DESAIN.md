@@ -197,7 +197,7 @@ Pilihan lain: Dependabot atau Renovate. Keduanya matang untuk menaikkan versi, t
 
 ## Panel
 
-`khandaq panel <state>` membuka halaman web untuk operator di `http://127.0.0.1:9798`: dashboard dengan grafik, tindakan dan riwayat, rute, bukti, kemampuan, pagar, dan administrasi. Yang menyentuh Khandaq cuma tiga: matikan atau nyalakan semua, batalkan tindakan, dan mengganti model AI.
+`khandaq panel <state>` membuka halaman web untuk operator di `http://127.0.0.1:9798`: dashboard dengan grafik, tindakan dan riwayat, rute, bukti, kemampuan, pagar, dan administrasi. Yang mengubah Khandaq cuma tiga: matikan atau nyalakan semua, batalkan tindakan, dan mengganti model AI.
 
 - **Proses terpisah dari gerbang.** Panel cuma membaca folder state dan meninggalkan berkas `MATI`, `batal/`, dan `llm.json`. Khandaq membaca ulang `llm.json` tiap 10 detik. Panel yang macet tidak mengganggu lalu lintas.
 - **Tanpa login, jadi cuma mendengar di 127.0.0.1.** Dari komputer lain pakai SSH tunnel. Siapa pun yang punya akun di server itu bisa membuka panel, mematikan Khandaq, dan mengganti model AI-nya, jadi jalankan hanya saat dipakai.
@@ -209,10 +209,21 @@ Pilihan lain: Dependabot atau Renovate. Keduanya matang untuk menaikkan versi, t
 - **Model AI milik pengguna.** Kunci disimpan di `llm.json` (0600) dan tidak pernah dikirim balik. Kunci cuma berlaku untuk alamat yang dulu diisi bersamanya; alamat baru minta kunci baru, jadi kunci tidak bisa dipancing ke server lain. Alamatnya harus https, kecuali di komputer itu sendiri. Penggantian model masuk audit.
 - **Tanya AI cuma membaca.** Model menerima ringkasan keadaan dan tidak punya alat, jadi jawabannya tidak bisa menindak apa pun. Isi log yang mencoba menipu model paling jauh menghasilkan jawaban yang salah, dan jawabannya tampil sebagai teks biasa.
 - **Angka untuk grafik.** Khandaq menulis `lalu-lintas.json` tiap detik (jam ini, 100 request terakhir, yang dicurigai) dan satu baris `lalu-lintas.jsonl` tiap jam. Path dicatat tanpa isi setelah tanda tanya, dan token di dalamnya disamarkan. Panggilan AI masuk `ai.jsonl`, dan konfigurasi yang sedang dipakai masuk `info.json`.
+- **Bedah file menerima file dari browser**, bukan nama file di server, supaya panel tidak bisa dipakai membaca berkas apa pun di server. Filenya dibaca di memori lalu dilupakan. Batasnya 20 MB; permintaan lain ke panel tetap 64 KB.
 - **Tidak ada:** login, dan ubah aturan atau konfigurasi dari halaman. Tanpa login, siapa pun di server bisa melonggarkan pertahanan.
 - **Tampilannya meniru ARTEX**, supaya operator yang kenal ARTEX tidak perlu belajar lagi. Dibuat ulang dengan Astryx; tidak ada kode ARTEX (AGPL-3.0) di dalamnya. Halaman ARTEX yang tidak dibuat karena tidak ada padanannya di Khandaq: browser, jembatan bot chat, server MCP, sinkronisasi aset, serta login dan ganti sandi.
 
 Pilihan lain: panel yang cuma bisa dilihat. Lebih aman kalau sampai terbuka ke luar, tapi saat darurat tetap harus ke baris perintah. Pemilik memilih yang ada tombolnya.
+
+## Bedah dan mirip
+
+Kemampuan [ssdeep](https://salsa.debian.org/pkg-security-team/ssdeep) dan [HexWalk](https://salsa.debian.org/gcarmix/hexwalk) dibuat ulang di `src/mirip.rs` dan `src/bedah.rs`, tanpa paket luar.
+
+- **Tidak ada kode mereka di sini.** Keduanya GPL, sedangkan Khandaq MIT, jadi menyalin kodenya berarti melanggar lisensi mereka. `mirip` ditulis dari makalah Kornblum (2006) dan format hash yang terbuka, `bedah` dari tanda pengenal tiap format yang diterbitkan pembuatnya. ssdeep asli cuma dijalankan sebagai pembanding di luar repo.
+- **Cuma membaca.** File mungkin berbahaya, jadi tidak ada yang dijalankan, dibongkar, atau diubah.
+- **File menyamar** adalah program atau skrip yang bernama gambar, dokumen, font, suara, atau video, baik seluruhnya maupun ditempel di dalamnya. `pindai` ikut mencarinya. Tanda yang pendek seperti `<?=` harus diikuti sesuatu yang terbaca sebagai kode, karena di dalam font dan foto tanda itu muncul kebetulan.
+- **Tidak ketahuan:** kode yang disandikan, atau yang ada di dalam arsip dan dokumen. Office dan PDF yang berisi makro atau JavaScript juga tidak ditandai.
+- **Tidak dibuat dari HexWalk:** mengubah byte (bukti tidak boleh berubah), pembongkar arsip (membuka file berbahaya butuh ruang terpisah), pembaca kode mesin (butuh paket Capstone), pencarian regex, pewarnaan struktur file, dan kalkulator bilangan.
 
 ## Risiko sebelum pasang
 

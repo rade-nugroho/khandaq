@@ -1,6 +1,7 @@
-//! `khandaq pindai`: finds leaked secrets and source maps in a build folder or a
-//! source tree. Findings are masked; the secret itself is never printed.
+//! `khandaq pindai`: finds leaked secrets, source maps and disguised files in a build
+//! folder or a source tree. Findings are masked; the secret itself is never printed.
 
+use crate::bedah;
 use crate::detect::b64url;
 use std::path::{Path, PathBuf};
 
@@ -71,18 +72,23 @@ pub fn baris(s: &str) -> Vec<(&'static str, String)> {
 
 const LEWATI: &[&str] = &["node_modules", ".git", "target"];
 /// shortcut: files over 20 MB are skipped and counted; stream them if a build ever ships one.
-const MAX: u64 = 20_000_000;
+pub const MAX: u64 = 20_000_000;
 
-/// (findings, files read, files skipped)
-pub fn folder(akar: &Path) -> std::io::Result<(Vec<Temuan>, usize, usize)> {
-    let (mut v, mut n, mut lewat) = (Vec::new(), 0, 0);
+/// Hands over every file below a folder, or the one file. Links are not followed.
+/// (files read, files skipped)
+pub fn jelajah(akar: &Path, lewati: &[&str], mut f: impl FnMut(PathBuf, Vec<u8>)) -> std::io::Result<(usize, usize)> {
+    if akar.is_file() {
+        f(akar.to_path_buf(), std::fs::read(akar)?);
+        return Ok((1, 0));
+    }
+    let (mut n, mut lewat) = (0, 0);
     let mut antre = vec![akar.to_path_buf()];
     while let Some(d) = antre.pop() {
         for e in std::fs::read_dir(&d)? {
             let e = e?;
             let t = e.file_type()?;
             let p = e.path();
-            if t.is_dir() && !LEWATI.contains(&e.file_name().to_string_lossy().as_ref()) {
+            if t.is_dir() && !lewati.contains(&e.file_name().to_string_lossy().as_ref()) {
                 antre.push(p);
             } else if t.is_file() {
                 if e.metadata()?.len() > MAX {
@@ -94,16 +100,28 @@ pub fn folder(akar: &Path) -> std::io::Result<(Vec<Temuan>, usize, usize)> {
                     continue;
                 };
                 n += 1;
-                let nama = p.to_string_lossy().to_string();
-                if nama.ends_with(".js.map") || nama.ends_with(".css.map") {
-                    v.push(Temuan { file: p.clone(), baris: 0, jenis: "source map ikut terpasang", contoh: String::new() });
-                }
-                for (i, l) in String::from_utf8_lossy(&b).lines().enumerate() {
-                    v.extend(baris(l).into_iter().map(|(jenis, contoh)| Temuan { file: p.clone(), baris: i + 1, jenis, contoh }));
-                }
+                f(p, b);
             }
         }
     }
+    Ok((n, lewat))
+}
+
+/// (findings, files read, files skipped)
+pub fn folder(akar: &Path) -> std::io::Result<(Vec<Temuan>, usize, usize)> {
+    let mut v = Vec::new();
+    let (n, lewat) = jelajah(akar, LEWATI, |p, b| {
+        let nama = p.to_string_lossy().to_string();
+        if nama.ends_with(".js.map") || nama.ends_with(".css.map") {
+            v.push(Temuan { file: p.clone(), baris: 0, jenis: "source map ikut terpasang", contoh: String::new() });
+        }
+        if let Some(contoh) = bedah::menyamar(&p, &b) {
+            v.push(Temuan { file: p.clone(), baris: 0, jenis: "file menyamar", contoh });
+        }
+        for (i, l) in String::from_utf8_lossy(&b).lines().enumerate() {
+            v.extend(baris(l).into_iter().map(|(jenis, contoh)| Temuan { file: p.clone(), baris: i + 1, jenis, contoh }));
+        }
+    })?;
     v.sort_by(|a, b| (&a.file, a.baris).cmp(&(&b.file, b.baris)));
     Ok((v, n, lewat))
 }
@@ -134,8 +152,10 @@ mod tests {
         std::fs::create_dir_all(d.join("node_modules")).unwrap();
         std::fs::write(d.join("a.js.map"), "{}").unwrap();
         std::fs::write(d.join("node_modules/b.js.map"), "{}").unwrap();
+        std::fs::write(d.join("foto.jpg"), "<?php echo 1;").unwrap();
         let (v, n, _) = folder(&d).unwrap();
-        assert_eq!((v.len(), n), (1, 1));
+        assert_eq!((v.len(), n), (2, 2));
+        assert_eq!(v[1].jenis, "file menyamar");
         std::fs::remove_dir_all(d).unwrap();
     }
 }

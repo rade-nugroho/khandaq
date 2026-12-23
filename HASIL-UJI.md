@@ -60,6 +60,21 @@ Lalu semuanya asli (Claude Code, `osv-scanner`, npm, deps.dev), di empat project
 
 Satu kali jalan per project, jadi ini bukti bahwa alurnya bekerja, bukan angka keandalan.
 
+## 5. Bedah dan mirip
+
+23 Desember 2026, dengan file asli dari satu komputer macOS.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Hash dibandingkan dengan ssdeep 2.14.1 | 6.332 file, 0 beda |
+| Nilai kemiripan dibandingkan dengan ssdeep 2.14.1 | 60.000 pasang, 0 beda |
+| Gambar, font, dan dokumen wajar yang salah dituduh menyamar | 0 dari 20.986 file (887 MB). Percobaan pertama menuduh 6, lalu aturannya diperketat |
+| File rusak atau terpotong yang membuat program jatuh | 0 dari 56.541 |
+| MD5, SHA-1, dan SHA-256 dibandingkan dengan `md5` dan `shasum` | 4 file, 0 beda |
+| Panel, file 20 MB | 2 detik sampai tampil |
+
+Aturan file menyamar disetel dengan 20.986 file yang sama, jadi angka 0 itu belum teruji pada file lain. File yang menyamar cuma dicoba dengan contoh buatan sendiri.
+
 ## Yang lolos
 
 1. **Kunci API bocor, 500 dari 500 data.** Satu request dengan kunci sah tidak bisa dibedakan dari pemilik aslinya. Yang menolong cuma `khandaq pindai` sebelum deploy dan mengganti kunci.
@@ -73,4 +88,5 @@ Satu kali jalan per project, jadi ini bukti bahwa alurnya bekerja, bukan angka k
 - Traefik, Wazuh, dan Keycloak asli. Format lognya diuji dengan contoh baris saja. Perilaku ForwardAuth diambil dari dokumentasi dan kode Traefik.
 - Model AI asli untuk menilai penyerang. Tidak ada kunci di lingkungan uji, jadi jalurnya diuji dengan server tiruan.
 - Perawat di project sungguhan, pull request lewat `gh` asli, dan project selain npm.
+- File berbahaya asli. `bedah` cuma dicoba dengan file wajar, file rusak, dan contoh buatan sendiri.
 - Lalu lintas asli, beban tinggi, dan serangan dari banyak akun dan alamat yang masing-masing diam di bawah ambang.
