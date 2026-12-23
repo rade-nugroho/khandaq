@@ -1,0 +1,15 @@
+{
+  "dengar": "0.0.0.0:9797",
+  "proxy": ["172.18.0.0/16"],
+  "cookie_sesi": ["session", "KEYCLOAK_SESSION"],
+  "log": ["/log/traefik/access.log", "/log/wazuh/alerts.json", "/log/keycloak/keycloak.log"],
+  "state": "/var/lib/khandaq",
+  "umpan": ["/api/internal/export-v1", "/api/internal/users-backup"],
+  "header_aplikasi": {"Server": "nginx", "X-Frame-Options": "DENY"},
+  "awalan_kunci": "key_live_",
+  "gerbang": false,
+  "pantau": true,
+  "ip_dikecualikan": ["192.0.2.10/32"],
+  "isolasi_boleh": [],
+  "blokir_per_10_menit": 60
+}
