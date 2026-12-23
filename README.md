@@ -39,7 +39,19 @@ python3 uji/loopback.py target/release/khandaq            # binary asli lewat HT
 ./target/release/khandaq panel /var/lib/khandaq
 ```
 
-Buka http://127.0.0.1:9798. Isinya mode, tindakan yang aktif, riwayat, forensik, dan peta rute yang node-nya bisa digeser. Tombolnya matikan atau nyalakan semua, dan batalkan tindakan.
+Buka http://127.0.0.1:9798. Jalankan sebagai pengguna yang sama dengan `khandaq jalan`, supaya berkas yang ditulis panel bisa dibaca Khandaq.
+
+| Bagian | Halaman |
+|---|---|
+| Ringkasan | Dashboard dengan grafik 24 jam sampai 30 hari, dan Tanya AI |
+| Pertahanan | Tindakan, Riwayat, Rute (peta yang node-nya bisa digeser) |
+| Bukti | Lalu lintas, Forensik, Perintah yang disiapkan, Rekaman AI |
+| AI dan kemampuan | LLM, Agent, Deteksi, Alat |
+| Pagar | Aturan, Pengecualian, Keputusan |
+| Administrasi | Sumber log, Log, Berkas, Notifikasi browser |
+| Kiri bawah | Pengaturan dan Profil |
+
+Yang bisa diubah dari panel: matikan atau nyalakan semua, batalkan tindakan, dan model AI. Aturan dan pengecualian cuma ditampilkan. Tekan ⌘K atau Ctrl+K untuk mencari halaman atau target.
 
 Panel tidak punya login dan cuma mendengar di komputer itu sendiri. Dari komputer lain, lewat SSH tunnel:
 
@@ -47,7 +59,7 @@ Panel tidak punya login dan cuma mendengar di komputer itu sendiri. Dari kompute
 ssh -L 9798:127.0.0.1:9798 server
 ```
 
-Siapa pun yang punya akun di server itu bisa memakai tombolnya, jadi jalankan panel hanya saat dipakai.
+Siapa pun yang punya akun di server itu bisa memakai tombolnya dan mengganti model AI, jadi jalankan panel hanya saat dipakai.
 
 Halamannya sudah ikut di dalam binary. Node cuma dibutuhkan kalau `panel/` diubah:
 
@@ -68,6 +80,12 @@ Rute umpan di `umpan` harus ditanam sebagai string di JavaScript aplikasi, misal
 
 ## Pendapat AI (opsional)
 
+Cara paling mudah: buka halaman LLM di panel, isi penyedia, model, dan kuncinya, lalu tekan Tes model. Bisa memakai Anthropic, OpenAI, OpenRouter, Ollama di server sendiri, atau alamat lain yang memakai format Anthropic Messages atau OpenAI Chat Completions. Khandaq memakainya dalam 10 detik tanpa dijalankan ulang.
+
+Kuncinya disimpan tanpa enkripsi di `llm.json` dalam folder state, cuma bisa dibaca pemilik berkasnya, dan tidak pernah dikirim balik ke halaman. Alamatnya harus `https://`, kecuali model di server itu sendiri.
+
+Lewat variabel lingkungan juga bisa. Kalau dua-duanya diisi, yang dari panel yang dipakai:
+
 | Variabel | Isi |
 |---|---|
 | `ANTHROPIC_API_KEY` | Tanpa ini, Khandaq jalan dengan aturan saja |
@@ -80,4 +98,4 @@ Salin `.env.example` jadi `.env` dan isi di sana. Khandaq tidak membaca `.env` s
 (set -a; . ./.env; exec ./target/release/khandaq jalan khandaq.json)
 ```
 
-AI cuma ditanya soal kasus skor 25 sampai 70, dan cuma bisa menaikkan kecurigaan. Path dan IP ikut terkirim; token dan cookie disamarkan dulu. Model bawaannya mewajibkan data disimpan 30 hari di penyedia, jadi ganti modelnya kalau itu tidak boleh.
+AI cuma ditanya soal kasus skor 25 sampai 70, dan cuma bisa menaikkan kecurigaan. Yang terkirim: skor, bukti, path, dan kode jawaban. Tanya AI di panel juga mengirim alamat IP, akun, dan catatan terbaru, tapi cuma saat kamu bertanya. Token dan cookie disamarkan dulu. Semua panggilan tercatat di halaman Rekaman AI. Model bawaannya mewajibkan data disimpan 30 hari di penyedia, jadi ganti modelnya kalau itu tidak boleh.

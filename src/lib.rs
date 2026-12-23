@@ -5,6 +5,7 @@ pub mod forensik;
 pub mod gate;
 pub mod graph;
 pub mod json;
+pub mod lalu;
 pub mod llm;
 pub mod mitre;
 pub mod model;

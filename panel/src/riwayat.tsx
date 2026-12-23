@@ -1,22 +1,18 @@
-import {useState} from 'react';
 import {Button} from '@astryxdesign/core/Button';
 import {useMediaQuery} from '@astryxdesign/core/hooks';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
-import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
 import {pixel, proportional, type TableColumn} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
-import {TextInput} from '@astryxdesign/core/TextInput';
-import {lama, sasaran, uraikan, type Aktif, type Keadaan, type Kejadian} from './data';
-import {Muat, Tabel, Titik, WARNA_AKSI} from './halaman';
+import {besar, lama, sasaran, uraikan, type Aktif, type Keadaan, type Kejadian} from './data';
+import {Muat, Sasaran, Tabel, Titik, WARNA_AKSI} from './halaman';
 
 const KERJA: Record<string, string> = {lambat: 'diperlambat', blokir: 'diblokir', cabut_sesi: 'sesinya dicabut', isolasi: 'diisolasi'};
-const SEBAB: Record<string, string> = {
+export const SEBAB: Record<string, string> = {
   TombolMati: 'Khandaq sedang dimatikan',
   Dikecualikan: 'alamat ini dikecualikan',
   BatasLaju: 'batas blokir per 10 menit sudah tercapai',
   TidakTerdaftar: 'container ini tidak terdaftar',
 };
-const besar = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** An action and how it ended are two lines in the audit, but one story here. */
 type Cerita = {no: number; mulai: Kejadian; akhir?: Kejadian};
@@ -38,27 +34,27 @@ function susun(terbaru: Kejadian[]): Cerita[] {
   return cerita.reverse();
 }
 
-function judul({op, aksi = '', mode}: Kejadian) {
+export function judul({op, aksi = '', mode}: Kejadian) {
   const kerja = KERJA[aksi] ?? aksi;
   if (op === 'pasang') return mode === 'pantau' ? `Seharusnya ${kerja}` : besar(kerja);
   if (op === 'ditolak') return `Tidak jadi ${kerja}`;
-  return {batal: 'Tindakan dibatalkan', habis: 'Tindakan selesai', tombol_mati: 'Khandaq dimatikan', tombol_nyala: 'Khandaq dinyalakan'}[op] ?? op;
+  return {batal: 'Tindakan dibatalkan', habis: 'Tindakan selesai', tombol_mati: 'Khandaq dimatikan', tombol_nyala: 'Khandaq dinyalakan', ai: 'Model AI diganti'}[op] ?? op;
 }
 
 const JAM = new Intl.DateTimeFormat('id-ID', {hour: '2-digit', minute: '2-digit'});
 const TANGGAL = new Intl.DateTimeFormat('id-ID', {day: 'numeric', month: 'short'});
-function hari(ts: number) {
+export const jam = (ts: number) => JAM.format(ts);
+export function hari(ts: number) {
   const tengahMalam = new Date().setHours(0, 0, 0, 0);
   // Noon yesterday is yesterday even when a clock change makes a day shorter.
   return ts >= tengahMalam ? 'Hari ini' : new Date(ts).toDateString() === new Date(tengahMalam - 12 * 3_600_000).toDateString() ? 'Kemarin' : TANGGAL.format(ts);
 }
 
-const AWAL = 50;
+export const Riwayat = ({k, batal}: {k?: Keadaan; batal: (a: Aktif) => void}) => (
+  <Muat<Kejadian[]> url="/api/riwayat" isi={data => <TabelRiwayat judul="Kejadian terbaru" {...{data, k, batal}} />} />
+);
 
-export function Riwayat({k, batal}: {k?: Keadaan; batal: (a: Aktif) => void}) {
-  const [cari, setCari] = useState('');
-  const [saring, setSaring] = useState('semua');
-  const [banyak, setBanyak] = useState(AWAL);
+export function TabelRiwayat({judul: nama, data, k, batal}: {judul: string; data: Kejadian[]; k?: Keadaan; batal: (a: Aktif) => void}) {
   const sempit = useMediaQuery('(max-width: 767px)');
   const aktif = new Map(k?.status?.aktif.map(a => [a.id, a]));
 
@@ -90,16 +86,12 @@ export function Riwayat({k, batal}: {k?: Keadaan; batal: (a: Aktif) => void}) {
       width: proportional(1, {minWidth: 130}),
       renderCell: ({mulai: e}) => {
         const {skor, isi} = uraikan(e.alasan);
-        const ket = [e.sebab && `Karena ${SEBAB[e.sebab] ?? e.sebab}`, isi, skor && `skor ${skor}`, e.oleh === 'ai' && 'usulan AI'].filter(Boolean).join(' · ');
+        const ket = [e.sebab && `Karena ${SEBAB[e.sebab] ?? e.sebab}`, isi, skor && `skor ${skor}`, e.oleh === 'ai' && 'usulan AI', e.op === 'ai' && (e.model || 'dilepas')].filter(Boolean).join(' · ');
         return (
           <VStack gap={0.5}>
             <HStack gap={2} wrap="wrap">
               <Titik warna={e.op === 'pasang' && e.mode !== 'pantau' ? (WARNA_AKSI[e.aksi ?? ''] ?? 'neutral') : e.op === 'tombol_nyala' ? 'success' : e.op === 'tombol_mati' ? 'warning' : 'neutral'}>{judul(e)}</Titik>
-              {e.target && (
-                <Text weight="semibold" className="kutipan">
-                  {sasaran(e.target)}
-                </Text>
-              )}
+              {e.target && <Sasaran target={e.target} />}
             </HStack>
             {ket && (
               <Text color="secondary" className="kutipan">
@@ -134,49 +126,23 @@ export function Riwayat({k, batal}: {k?: Keadaan; batal: (a: Aktif) => void}) {
   ];
 
   return (
-    <Muat<Kejadian[]>
-      url="/api/riwayat"
-      isi={data => {
-        const semua = susun(data);
-        const kata = cari.trim().toLowerCase();
-        const cocok = semua.filter(c => {
+    <Tabel
+      judul={nama}
+      kosong="Belum ada kejadian"
+      ketKosong="Tindakan Khandaq muncul di sini begitu ada yang mencurigakan."
+      kolom={kolom}
+      data={susun(data)}
+      kunci="no"
+      cari={({mulai: e}) => [judul(e), e.target, sasaran(e.target ?? ''), e.alasan].join(' ')}
+      petunjuk="Cari alamat, akun, atau alasan"
+      saring={{
+        label: 'Keadaan',
+        semua: 'Semua keadaan',
+        pilihan: {aktif: 'Masih aktif', selesai: 'Selesai'},
+        nilai: c => {
           const s = keadaan(c);
-          const e = c.mulai;
-          return (saring === 'semua' || (saring === 'aktif' ? s.aktif : s.selesai)) && [judul(e), e.target, sasaran(e.target ?? ''), e.alasan, s.teks].join(' ').toLowerCase().includes(kata);
-        });
-        const disaring = kata !== '' || saring !== 'semua';
-        return (
-          <>
-            <HStack gap={3} wrap="wrap" vAlign="center">
-              <TextInput type="search" label="Cari di riwayat" isLabelHidden startIcon="search" hasClear placeholder="Cari alamat, akun, atau alasan" width={sempit ? '100%' : 320} value={cari} onChange={setCari} />
-              <SegmentedControl label="Saring riwayat" value={saring} onChange={setSaring}>
-                <SegmentedControlItem value="semua" label="Semua" />
-                <SegmentedControlItem value="aktif" label={`Masih aktif (${semua.filter(c => keadaan(c).aktif).length})`} />
-                <SegmentedControlItem value="selesai" label="Selesai" />
-              </SegmentedControl>
-            </HStack>
-            <Tabel
-              judul={disaring ? `${cocok.length} kejadian cocok` : 'Kejadian terbaru'}
-              kosong={disaring ? 'Tidak ada yang cocok' : 'Belum ada kejadian'}
-              ketKosong={disaring ? undefined : 'Tindakan Khandaq muncul di sini begitu ada yang mencurigakan.'}
-              aksiKosong={
-                disaring && (
-                  <Button
-                    label="Tampilkan semua"
-                    onClick={() => {
-                      setCari('');
-                      setSaring('semua');
-                    }}
-                  />
-                )
-              }
-              kolom={kolom}
-              data={cocok.slice(0, banyak)}
-              kunci="no"
-            />
-            {cocok.length > banyak && <Button label={`Tampilkan lebih banyak (${cocok.length - banyak} lagi)`} onClick={() => setBanyak(banyak + AWAL)} />}
-          </>
-        );
+          return s.aktif ? 'aktif' : s.selesai ? 'selesai' : '';
+        },
       }}
     />
   );

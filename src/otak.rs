@@ -5,6 +5,7 @@ use crate::detect::*;
 use crate::forensik::{Dijawab, Forensik};
 use crate::graph::Graph;
 use crate::json::Value;
+use crate::lalu::Lalu;
 use crate::model::*;
 use crate::parse::LogEvent;
 use crate::tahan::*;
@@ -71,6 +72,9 @@ pub struct Otak {
     /// gate already answered itself and must not count twice.
     pub ada_gerbang: bool,
     pub baris_tanpa_id: u64,
+    pub lalu: Lalu,
+    /// The model that is asked about grey cases, for the panel. None: not looked up yet.
+    pub ai: Option<Value>,
 }
 
 /// shortcut: hard caps on tracked clients; past them the longest idle go first.
@@ -107,6 +111,8 @@ impl Otak {
             berikut: 1,
             ada_gerbang: true,
             baris_tanpa_id: 0,
+            lalu: Lalu::muat(&Value::Null, 0),
+            ai: None,
         }
     }
 
@@ -164,11 +170,13 @@ impl Otak {
     }
 
     fn putuskan(&mut self, r: Req, now: Ms) -> Putusan {
+        // Counted up before anything else: an excluded client that shared its number
+        // with the next request would lend that one its answer.
         let id = self.berikut;
+        self.berikut += 1;
         if self.penahan.dikecualikan(r.ip) {
             return Putusan::Lanjut(id);
         }
-        self.berikut += 1;
         let p = self.pelaku(&r);
         let path = clean(r.path(), 512);
 
@@ -262,7 +270,7 @@ impl Otak {
                 let r = match req_id.and_then(|i| self.tunda.remove(&i)) {
                     Some(t) => t.req,
                     None if self.ada_gerbang => {
-                        self.baris_tanpa_id += 1;
+                        self.baris_tanpa_id += u64::from(req_id.is_none());
                         return;
                     }
                     None => {
@@ -588,6 +596,21 @@ impl Otak {
                 (p, v)
             })
             .collect()
+    }
+
+    /// Which model gets the case summaries. A change is audited, a restart is not.
+    pub fn ganti_ai(&mut self, ai: Value, now: Ms) {
+        if self.ai.as_ref().is_some_and(|a| *a != ai) {
+            self.penahan.catat_ai(&ai, now);
+        }
+        self.ai = Some(ai);
+    }
+
+    /// The clients under the most suspicion right now, held or not.
+    pub fn dicurigai(&self, now: Ms, n: usize) -> Value {
+        let mut v: Vec<_> = self.kasus.iter().map(|(p, k)| (k.skor(now), p, k)).filter(|x| x.0 >= 10.0).collect();
+        v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(b.1)));
+        Value::Arr(v.into_iter().take(n).map(|(s, p, k)| Value::obj().with("target", p.id()).with("skor", s.round()).with("bukti", clean(&k.alasan(), 400))).collect())
     }
 
     /// The model may raise a case, never lower one, never name a new target.

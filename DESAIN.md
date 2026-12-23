@@ -151,16 +151,20 @@ Hanya ada empat tindakan: perlambat, blokir, cabut sesi, isolasi container. Tida
 
 ## Panel
 
-`khandaq panel <state>` membuka halaman web untuk operator di `http://127.0.0.1:9798`: mode, tindakan yang aktif, riwayat, forensik, dan rute, ditambah profil dan pengaturan untuk panel itu sendiri. Tombol yang menyentuh Khandaq cuma dua, sama dengan perintah yang sudah ada: matikan atau nyalakan semua, dan batalkan tindakan.
+`khandaq panel <state>` membuka halaman web untuk operator di `http://127.0.0.1:9798`: dashboard dengan grafik, tindakan dan riwayat, rute, bukti, kemampuan, pagar, dan administrasi. Yang menyentuh Khandaq cuma tiga: matikan atau nyalakan semua, batalkan tindakan, dan mengganti model AI.
 
-- **Proses terpisah dari gerbang.** Panel cuma membaca folder state dan meninggalkan berkas `MATI` dan `batal/`, seperti baris perintah. Panel yang macet tidak mengganggu lalu lintas.
-- **Tanpa login, jadi cuma mendengar di 127.0.0.1.** Dari komputer lain pakai SSH tunnel. Siapa pun yang punya akun di server itu bisa membuka panel dan mematikan Khandaq, jadi jalankan hanya saat dipakai.
+- **Proses terpisah dari gerbang.** Panel cuma membaca folder state dan meninggalkan berkas `MATI`, `batal/`, dan `llm.json`. Khandaq membaca ulang `llm.json` tiap 10 detik. Panel yang macet tidak mengganggu lalu lintas.
+- **Tanpa login, jadi cuma mendengar di 127.0.0.1.** Dari komputer lain pakai SSH tunnel. Siapa pun yang punya akun di server itu bisa membuka panel, mematikan Khandaq, dan mengganti model AI-nya, jadi jalankan hanya saat dipakai.
 - **Situs lain ditolak.** `Host` harus 127.0.0.1 atau localhost (menahan DNS rebinding), tombol cuma menerima `Origin` milik panel sendiri, dan halaman tidak bisa dibingkai.
 - **Data basi diberi tahu.** Kalau `status.json` berhenti diperbarui lebih dari 5 detik, halaman bilang Khandaq tidak jalan, bukan menampilkan data lama seolah baru.
 - **Halamannya ikut di dalam binary.** Sumbernya di `panel/` (Vite, React, Astryx, React Flow) dan hasil build-nya disimpan di git, jadi `cargo build` tetap tidak butuh Node dan tidak menambah paket Rust.
 - **Peta rute dari audit.** Saat menindak, Khandaq menulis baris `rute` di `audit.jsonl`: paling banyak 20 rute asli dan umpan yang sudah disentuh target. Path yang tidak ada di aplikasi tidak ditulis, karena itu karangan pemindai. Tindakan dari sebelum baris ini ada tampil di peta tanpa garis.
 - **Profil bukan akun.** Nama, tampilan, dan letak node disimpan di browser, tidak dikirim ke Khandaq, dan tidak masuk audit.
-- **Tidak ada:** login, grafik, ubah konfigurasi, dan skor kecurigaan langsung (Khandaq tidak menyimpannya ke file).
+- **Model AI milik pengguna.** Kunci disimpan di `llm.json` (0600) dan tidak pernah dikirim balik. Kunci cuma berlaku untuk alamat yang dulu diisi bersamanya; alamat baru minta kunci baru, jadi kunci tidak bisa dipancing ke server lain. Alamatnya harus https, kecuali di komputer itu sendiri. Penggantian model masuk audit.
+- **Tanya AI cuma membaca.** Model menerima ringkasan keadaan dan tidak punya alat, jadi jawabannya tidak bisa menindak apa pun. Isi log yang mencoba menipu model paling jauh menghasilkan jawaban yang salah, dan jawabannya tampil sebagai teks biasa.
+- **Angka untuk grafik.** Khandaq menulis `lalu-lintas.json` tiap detik (jam ini, 100 request terakhir, yang dicurigai) dan satu baris `lalu-lintas.jsonl` tiap jam. Path dicatat tanpa isi setelah tanda tanya, dan token di dalamnya disamarkan. Panggilan AI masuk `ai.jsonl`, dan konfigurasi yang sedang dipakai masuk `info.json`.
+- **Tidak ada:** login, dan ubah aturan atau konfigurasi dari halaman. Tanpa login, siapa pun di server bisa melonggarkan pertahanan.
+- **Tampilannya meniru ARTEX**, supaya operator yang kenal ARTEX tidak perlu belajar lagi. Dibuat ulang dengan Astryx; tidak ada kode ARTEX (AGPL-3.0) di dalamnya. Halaman ARTEX yang tidak dibuat karena tidak ada padanannya di Khandaq: browser, jembatan bot chat, server MCP, sinkronisasi aset, serta login dan ganti sandi.
 
 Pilihan lain: panel yang cuma bisa dilihat. Lebih aman kalau sampai terbuka ke luar, tapi saat darurat tetap harus ke baris perintah. Pemilik memilih yang ada tombolnya.
 

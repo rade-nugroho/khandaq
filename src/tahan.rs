@@ -106,11 +106,13 @@ pub struct Penahan {
     dir: Option<PathBuf>,
     pub mati: bool,
     pub jejak: Vec<Value>,
+    /// Actions set in motion since someone last took this count.
+    pub baru: BTreeMap<&'static str, u64>,
 }
 
 impl Penahan {
     pub fn new(batas: Batas, dir: Option<PathBuf>, now: Ms) -> std::io::Result<Penahan> {
-        let mut p = Penahan { batas, aktif: HashMap::new(), ulang: HashMap::new(), laju: VecDeque::new(), ditolak: HashMap::new(), berikut: 1, dir, mati: false, jejak: Vec::new() };
+        let mut p = Penahan { batas, aktif: HashMap::new(), ulang: HashMap::new(), laju: VecDeque::new(), ditolak: HashMap::new(), berikut: 1, dir, mati: false, jejak: Vec::new(), baru: BTreeMap::new() };
         if let Some(d) = p.dir.clone() {
             std::fs::create_dir_all(d.join("batal"))?;
             // A restart must neither free an attacker nor lose the ids.
@@ -203,6 +205,7 @@ impl Penahan {
             v.set("perintah_belum_dijalankan", Value::Arr(c.into_iter().map(Value::from).collect()));
         }
         self.catat(v);
+        *self.baru.entry(aksi.nama()).or_default() += 1;
         self.aktif.insert(aksi.clone(), Aktif { id, aksi, alasan: clean(alasan, 400), mulai: now, sampai: now + ttl });
         Ok(id)
     }
@@ -212,6 +215,11 @@ impl Penahan {
         if !rute.is_empty() {
             self.catat(Value::obj().with("ts", now as i64).with("op", "rute").with("id", id as i64).with("target", target).with("rute", Value::Arr(rute)));
         }
+    }
+
+    /// Case summaries go to this model from now on, so the change is on record.
+    pub fn catat_ai(&mut self, ai: &Value, now: Ms) {
+        self.catat(Value::obj().with("ts", now as i64).with("op", "ai").with("model", ai.str_or("model", "")).with("url", ai.str_or("url", "")));
     }
 
     /// Whether an action is in force. Always false when switched off or only

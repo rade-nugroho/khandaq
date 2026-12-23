@@ -7,8 +7,10 @@ export type Keadaan = {
   sekarang: number;
   tombol_mati: boolean;
   mulai_belajar: number | null;
-  status: {ts: number; mode: 'mati' | 'pantau' | 'tahan'; aktif: Aktif[]; baris_log_tanpa_id: number} | null;
+  status: {ts: number; mode: 'mati' | 'pantau' | 'tahan'; aktif: Aktif[]; baris_log_tanpa_id: number; ai?: ModelAi | {galat: string} | null} | null;
 };
+
+export type ModelAi = {format: 'anthropic' | 'openai'; url: string; model: string; ada_kunci: boolean; dari_panel?: boolean};
 
 export const MODE = {tahan: 'Menahan', pantau: 'Memantau', mati: 'Dimatikan', henti: 'Tidak jalan', putus: 'Terputus'};
 
@@ -28,7 +30,26 @@ export type Kejadian = {
   alasan?: string;
   sebab?: string;
   mode?: string;
+  model?: string;
+  d3fend?: string;
+  perintah_belum_dijalankan?: string[];
 };
+
+/** Counts of one hour. A count that stayed at zero is left out. */
+export type Jam = {mulai: number} & Partial<Record<'diteruskan' | 'diperlambat' | 'diumpan' | 'ditolak' | '2xx' | '3xx' | '4xx' | '5xx' | 'lambat' | 'blokir' | 'cabut_sesi' | 'isolasi', number>>;
+export type Dicurigai = {target: string; skor: number; bukti: string};
+export type Permintaan = {ts: number; ip: string; cara: string; jalur: string; hasil: number | string};
+export type Sumber = {berkas: string; baris: number; terakhir: number | null; galat: string | null};
+export type Lalu = {jam: Jam; terakhir: Permintaan[]; sumber: Sumber[]; dicurigai: Dicurigai[]} | null;
+
+export type PanggilanAi = {ts: number; jenis: string; model: string; ms: number; masuk: number; keluar: number; target?: string; dikirim?: string; mencurigakan?: boolean; alasan?: string; galat?: string};
+
+export type Info = {
+  versi: string;
+  mulai: number;
+  konfig: {dengar: string; gerbang: boolean; proxy: string[]; cookie_sesi: string[]; umpan: string[]; ip_dikecualikan: string[]; isolasi_boleh: string[]; blokir_per_10_menit: number};
+  aturan: {nama: string; nilai: number; bawaan: number; minimum: number}[];
+} | null;
 
 export type Kasus = {
   kasus: number;
@@ -47,9 +68,9 @@ export type Rute = {rute: string; perlu_login: boolean; publik: boolean; kebiasa
 /** The page says this once at the top, so the parts below stay quiet about it. */
 export const PUTUS = 'Panel tidak menjawab.';
 
-async function minta(url: string, method = 'GET') {
+async function minta(url: string, method = 'GET', body?: string, batas = 5000) {
   // Without a limit, a stalled tunnel would leave old data on screen as if live.
-  const r = await fetch(url, {method, signal: AbortSignal.timeout(5000)}).catch(() => {
+  const r = await fetch(url, {method, body, signal: AbortSignal.timeout(batas)}).catch(() => {
     throw new Error(PUTUS);
   });
   if (!r.ok) throw new Error((await r.text()) || `HTTP ${r.status}`);
@@ -59,9 +80,12 @@ async function minta(url: string, method = 'GET') {
 /** Milliseconds between two refreshes, from the settings page. */
 export const Jeda = createContext(2000);
 
+/** `jarang`: this data changes by the hour, or only when the operator changes it. */
+type Pilihan = {jarang?: boolean};
+
 /** Keeps the last good data next to an error, so the page can say it is old. */
-export function useData<T>(url: string) {
-  const jeda = use(Jeda);
+export function useData<T>(url: string, {jarang}: Pilihan = {}) {
+  const jeda = Math.max(use(Jeda), jarang ? 15_000 : 0);
   const [hasil, setHasil] = useState<{data?: T; galat?: string}>({});
   const [putaran, setPutaran] = useState(0);
   useEffect(() => {
@@ -91,6 +115,12 @@ export async function tekan(url: string) {
   await new Promise(r => setTimeout(r, 1500));
 }
 
+/** Sends something and hands back the answer. A model may take 90 seconds. */
+export async function kirim<T>(url: string, isi?: unknown): Promise<T | undefined> {
+  const t = await (await minta(url, 'POST', isi === undefined ? undefined : JSON.stringify(isi), 100_000)).text();
+  return t ? JSON.parse(t) : undefined;
+}
+
 const WAKTU = new Intl.DateTimeFormat('id-ID', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit'});
 export const waktu = (ms: number) => WAKTU.format(ms);
 
@@ -100,6 +130,25 @@ export function lama(ms: number) {
   const mnt = Math.round(dtk / 60);
   return mnt < 60 ? `${mnt} mnt` : `${Math.floor(mnt / 60)} jam ${mnt % 60} mnt`;
 }
+
+export const angka = (n: number) => n.toLocaleString('id-ID');
+
+export const jumlah = (jam: Jam[], ...kunci: (keyof Jam)[]) => jam.reduce((n, j) => n + kunci.reduce((m, k) => m + (j[k] ?? 0), 0), 0);
+
+export const HARI = 86_400_000;
+
+/** The running hour and the finished ones after `sejak`, newest first. */
+export const sejakJam = (lalu: Lalu | undefined, jam: Jam[] | undefined, sejak: number) => [...(lalu ? [lalu.jam] : []), ...(jam ?? []).filter(j => j.mulai !== lalu?.jam.mulai)].filter(j => j.mulai > sejak);
+
+/** "Banyak path 404 berbeda (25), mencari file rahasia" as separate reasons. */
+export const pecahAlasan = (alasan?: string) =>
+  uraikan(alasan)
+    .isi.replace(/ \([^)]*\)/g, '')
+    .split(', ')
+    .filter(Boolean)
+    .map(besar);
+
+export const besar = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const AKSI: Record<string, string> = {lambat: 'Lambat', blokir: 'Blokir', cabut_sesi: 'Cabut sesi', isolasi: 'Isolasi'};
 
@@ -114,5 +163,8 @@ export function sasaran(target: string) {
 /** "skor 70: menebak sandi" in two parts, the reason as a sentence. */
 export function uraikan(alasan = '') {
   const [, skor, isi] = /^skor (\d+): (.*)$/s.exec(alasan) ?? [undefined, undefined, alasan];
-  return {skor, isi: isi.charAt(0).toUpperCase() + isi.slice(1)};
+  return {skor, isi: besar(isi)};
 }
+
+/** Where everything known about one target is shown. */
+export const keTarget = (target: string) => `#/target/${encodeURIComponent(target)}`;
