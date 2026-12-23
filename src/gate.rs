@@ -431,7 +431,7 @@ pub fn permintaan(h: &[(String, String)], asal: IpAddr, k: &Konfig) -> Option<Re
 }
 
 pub fn tulis(mut s: &TcpStream, status: u16, headers: &[(String, String)], body: &str) -> std::io::Result<()> {
-    let ket = match status { 200 => "OK", 403 => "Forbidden", 404 => "Not Found", 429 => "Too Many Requests", _ => "Error" };
+    let ket = match status { 200 => "OK", 403 => "Forbidden", 404 => "Not Found", 409 => "Conflict", 429 => "Too Many Requests", _ => "Error" };
     let mut t = format!("HTTP/1.1 {status} {ket}\r\nContent-Length: {}\r\nConnection: close\r\n", body.len());
     for (k, v) in headers {
         t += &format!("{k}: {v}\r\n");
@@ -523,7 +523,7 @@ mod tests {
         assert!(r.starts_with("HTTP/1.1 200") && r.contains("X-Khandaq-Id: "), "{r}");
         // The planted route answers itself with the application's header and a key.
         let r = minta(&a, "203.0.113.5", "/api/internal/export", "Accept-Language: id\r\n");
-        assert!(r.contains("Server: nginx") && r.contains("key_live_"), "{r}");
+        assert!(r.starts_with("HTTP/1.1 409") && r.contains("Server: nginx") && r.contains("key_live_"), "{r}");
         let kunci_umpan: String = r[r.find("key_live_").unwrap()..].chars().take(41).collect();
         // Used from another address: blocked, and so is whoever was given it.
         minta(&a, "203.0.113.77", "/api/x", &format!("Authorization: Bearer {kunci_umpan}\r\n"));

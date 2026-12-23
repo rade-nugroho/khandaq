@@ -44,7 +44,8 @@ class Proxy(http.server.BaseHTTPRequestHandler):
         r = c.getresponse()
         body, status, kid = r.read(), r.status, r.getheader("X-Khandaq-Id")
         sent = [(k, v) for k, v in r.getheaders() if k.lower() not in ("content-length", "connection")]
-        if 200 <= status < 300 and kid:
+        # As Traefik does: any 2xx lets the request through, whatever else it says.
+        if 200 <= status < 300:
             dilayani.append((ip, self.path))
             status, teks = aplikasi(self.path, "sid=" in self.headers.get("Cookie", ""))
             body, sent = teks.encode(), [("Server", "nginx")]
@@ -105,11 +106,11 @@ try:
     # 1. Bait, then the baited key from a second address.
     s, b = minta(JAHAT, UMPAN, Accept_Language="en-US")
     k = re.search(r"key_live_[0-9a-f]{32}", b)
-    cek("umpan dijawab dengan kunci palsu", s == 200 and bool(k), s)
+    cek("umpan dijawab dengan kunci palsu, tidak diteruskan ke aplikasi", bool(k) and (JAHAT, UMPAN) not in dilayani, s)
     minta("203.0.113.51", "/api/me", Authorization="Bearer " + (k.group(0) if k else ""))
     n = len(dilayani)
     r = [minta("203.0.113.51", f"/api/gali-{i}")[0] for i in range(80)]
-    cek("pemakai kunci palsu tidak sampai ke aplikasi lagi", len(dilayani) == n, f"{r.count(200)} umpan, {r.count(403)} ditolak")
+    cek("pemakai kunci palsu tidak sampai ke aplikasi lagi", len(dilayani) == n, f"{len(r) - r.count(403)} umpan, {r.count(403)} ditolak")
 
     # 2. A logged-in account walking other people's records in random order.
     maling = {"Cookie": "sid=maling"}
@@ -126,6 +127,8 @@ try:
     time.sleep(1.2)
     aktif = json.loads(subprocess.run([BIN, "status", STATE], capture_output=True, text=True).stdout)["aktif"]
     cek("status menampilkan tindakan", len(aktif) >= 2, f"{len(aktif)} aktif")
+    n = json.loads((STATE / "status.json").read_text())["baris_log_tanpa_id"]
+    cek("jawaban Khandaq sendiri tidak dianggap baris log tanpa nomor", n == 0, f"{n} baris")
     subprocess.run([BIN, "mati", STATE], check=True)
     time.sleep(1.5)
     cek("tombol mati melepas semua", minta("203.0.113.60", "/api/me", **maling)[0] == 200)

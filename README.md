@@ -103,6 +103,8 @@ Mulai dari `examples/khandaq.json`. Jangan lompat tahap.
 
 Rute umpan di `umpan` harus ditanam sebagai string di JavaScript aplikasi, misalnya di objek konfigurasi yang tidak dipakai. Pastikan path-nya tidak bentrok dengan rute asli.
 
+Umpan dijawab dengan kode 409. Kalau Traefik Anda memakai middleware `errors` untuk mengganti halaman 4xx, keluarkan 409 dari daftarnya, karena isi umpan akan ikut terganti.
+
 ## Perawat
 
 Butuh `git`, `osv-scanner`, `claude` (Claude Code yang sudah login), `curl`, dan `gh` untuk pull request.

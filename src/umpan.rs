@@ -22,6 +22,9 @@ pub struct Penipu {
     kunci: HashMap<String, (Subject, Ms)>,
 }
 
+/// Not a 2xx: Traefik takes any of those from ForwardAuth as "let it through", and
+/// the visitor would get the application's answer instead of the decoy.
+pub const STATUS_UMPAN: u16 = 409;
 const MAX_KUNCI: usize = 5000;
 const UMUR_KUNCI: Ms = 30 * 24 * 60 * MIN;
 
@@ -79,7 +82,7 @@ impl Penipu {
         };
         let mut headers = self.headers.clone();
         headers.push(("Content-Type".into(), "application/json; charset=utf-8".into()));
-        Ok(Jawaban { status: 200, headers, body })
+        Ok(Jawaban { status: STATUS_UMPAN, headers, body })
     }
 }
 
@@ -112,9 +115,11 @@ mod tests {
     fn our_decoys_pass_artex_own_trap_check_and_naive_ones_do_not() {
         let mut p = Penipu::new(vec!["/api/internal/export".into()], h(), "abx_live_");
         let kita = p.jawab("/api/internal/export", &Subject::Sidik(1), 0).unwrap();
+        assert!(!(200..300).contains(&kita.status), "Traefik would pass this on to the application");
         assert!(!dicurigai_artex(false, &h(), &kita));
-        // Even when somebody plants the route in a comment, the headers hold.
-        assert!(!dicurigai_artex(true, &h(), &kita));
+        // Even when somebody plants the route in a comment, the headers hold. The
+        // check only looks at a 200, so ask it about one.
+        assert!(!dicurigai_artex(true, &h(), &Jawaban { status: 200, ..kita }));
         let asal = Jawaban { status: 200, headers: vec![("Server".into(), "python".into())], body: String::new() };
         assert!(dicurigai_artex(true, &h(), &asal));
     }
