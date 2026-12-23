@@ -199,9 +199,11 @@ impl Otak {
         }
         let tertanam = self.penipu.tertanam(&path);
         if tertanam {
+            // Linked first, so that the action this evidence causes can name it.
+            self.simpul(&p);
             self.graph.node(&format!("umpan:{path}"), "umpan", &path);
-            self.bukti(&p, Jenis::Umpan, path.clone(), now);
             self.graph.link(&p.id(), "terpancing", &format!("umpan:{path}"));
+            self.bukti(&p, Jenis::Umpan, path.clone(), now);
         }
 
         // Penahan: is something in force?
@@ -537,6 +539,7 @@ impl Otak {
                 let n = format!("aksi:{id}");
                 self.graph.node(&n, "aksi", &format!("{} {}", a.nama(), a.target()));
                 self.graph.link(&a.target(), "ditahan_oleh", &n);
+                self.penahan.catat_rute(id, &a.target(), self.graph.disentuh(&a.target(), 20), now);
                 true
             }
             // Over the block budget: at least slow the client down.
@@ -731,6 +734,19 @@ mod tests {
         for i in 0..40 {
             assert!(lewat(&mut o, req("198.51.100.7", "/api/umpan", None), 404, T + i));
         }
+    }
+
+    #[test]
+    fn the_audit_names_the_real_routes_and_decoys_an_attacker_touched() {
+        let mut o = otak(false);
+        let ip = "203.0.113.77";
+        lewat(&mut o, req(ip, "/api/x?q=1%27%20or%201=1--", None), 404, 0);
+        lewat(&mut o, req(ip, "/api/me", None), 401, 1);
+        lewat(&mut o, req(ip, "/api/umpan", None), 404, 2);
+        let v = o.penahan.jejak.iter().rev().find(|v| v.str_or("op", "") == "rute").expect("no route line in the audit");
+        let r: Vec<_> = v.get("rute").unwrap().as_array().unwrap().iter().map(|r| (r.str_or("cara", ""), r.str_or("rute", ""))).collect();
+        assert_eq!(v.str_or("target", ""), "ip:203.0.113.77");
+        assert_eq!(r, [("menyentuh", "/api/me"), ("terpancing", "/api/umpan")], "a made-up path must not be named");
     }
 
     #[test]

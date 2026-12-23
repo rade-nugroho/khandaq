@@ -27,10 +27,33 @@ python3 uji/loopback.py target/release/khandaq            # binary asli lewat HT
 | `uji` | Sparring di memori |
 | `latih [--simpan <state>]` | Setel ambang dari serangan yang lolos |
 | `status <state>` | Mode dan tindakan yang aktif |
+| `panel <state>` | Halaman web di http://127.0.0.1:9798 |
 | `forensik <state>` | Sidik perilaku penyerang yang terpancing |
 | `mati <state>` / `nyala <state>` | Lepas semua tindakan, atau pasang lagi |
 | `batal <state> <id\|semua>` | Batalkan tindakan dan anggap itu wajar |
 | `mitre` | Tabel D3FEND dan Engage |
+
+## Panel
+
+```sh
+./target/release/khandaq panel /var/lib/khandaq
+```
+
+Buka http://127.0.0.1:9798. Isinya mode, tindakan yang aktif, riwayat, forensik, dan peta rute yang node-nya bisa digeser. Tombolnya matikan atau nyalakan semua, dan batalkan tindakan.
+
+Panel tidak punya login dan cuma mendengar di komputer itu sendiri. Dari komputer lain, lewat SSH tunnel:
+
+```sh
+ssh -L 9798:127.0.0.1:9798 server
+```
+
+Siapa pun yang punya akun di server itu bisa memakai tombolnya, jadi jalankan panel hanya saat dipakai.
+
+Halamannya sudah ikut di dalam binary. Node cuma dibutuhkan kalau `panel/` diubah:
+
+```sh
+cd panel && npm ci && npm run build && cd .. && cargo build --release
+```
 
 ## Urutan pasang
 
@@ -50,5 +73,11 @@ Rute umpan di `umpan` harus ditanam sebagai string di JavaScript aplikasi, misal
 | `ANTHROPIC_API_KEY` | Tanpa ini, Khandaq jalan dengan aturan saja |
 | `KHANDAQ_LLM_MODEL` | Ganti model |
 | `KHANDAQ_LLM_URL` | Ganti alamat API |
+
+Salin `.env.example` jadi `.env` dan isi di sana. Khandaq tidak membaca `.env` sendiri, jadi muat dulu lewat shell:
+
+```sh
+(set -a; . ./.env; exec ./target/release/khandaq jalan khandaq.json)
+```
 
 AI cuma ditanya soal kasus skor 25 sampai 70, dan cuma bisa menaikkan kecurigaan. Path dan IP ikut terkirim; token dan cookie disamarkan dulu. Model bawaannya mewajibkan data disimpan 30 hari di penyedia, jadi ganti modelnya kalau itu tidak boleh.

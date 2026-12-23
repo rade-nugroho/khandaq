@@ -5,7 +5,7 @@ use crate::json::{self, Value};
 use crate::model::*;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// The complete set of things Khandaq can do. There is no free-form command.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -72,6 +72,7 @@ pub enum Tolakan {
 pub struct Aktif {
     pub id: u64,
     pub aksi: Aksi,
+    pub alasan: String,
     pub mulai: Ms,
     pub sampai: Ms,
 }
@@ -132,7 +133,7 @@ impl Penahan {
                 if let Some(aksi) = Aksi::parse(v.str_or("aksi", ""), v.str_or("target", "")) {
                     self.ulang.entry(aksi.target()).and_modify(|u| *u = (u.0 + 1, sampai)).or_insert((1, sampai));
                     if sampai > now && v.str_or("mode", "") == self.mode() {
-                        self.aktif.insert(aksi.clone(), Aktif { id, aksi, mulai: v.get("ts").and_then(Value::as_i64).unwrap_or(0) as Ms, sampai });
+                        self.aktif.insert(aksi.clone(), Aktif { id, aksi, alasan: v.str_or("alasan", "").into(), mulai: v.get("ts").and_then(Value::as_i64).unwrap_or(0) as Ms, sampai });
                     }
                 }
             }
@@ -202,8 +203,15 @@ impl Penahan {
             v.set("perintah_belum_dijalankan", Value::Arr(c.into_iter().map(Value::from).collect()));
         }
         self.catat(v);
-        self.aktif.insert(aksi.clone(), Aktif { id, aksi, mulai: now, sampai: now + ttl });
+        self.aktif.insert(aksi.clone(), Aktif { id, aksi, alasan: clean(alasan, 400), mulai: now, sampai: now + ttl });
         Ok(id)
+    }
+
+    /// Adds to the audit what the target of action `id` had touched by then.
+    pub fn catat_rute(&mut self, id: u64, target: &str, rute: Vec<Value>, now: Ms) {
+        if !rute.is_empty() {
+            self.catat(Value::obj().with("ts", now as i64).with("op", "rute").with("id", id as i64).with("target", target).with("rute", Value::Arr(rute)));
+        }
     }
 
     /// Whether an action is in force. Always false when switched off or only
@@ -270,6 +278,34 @@ impl Penahan {
     pub fn daftar(&self) -> BTreeMap<u64, Aktif> {
         self.aktif.values().map(|a| (a.id, a.clone())).collect()
     }
+}
+
+/// The switches are files that the running service looks for every second, so
+/// they work from any process that may write to the state folder.
+fn tulis_tanda(d: &Path, n: &str) -> Result<(), String> {
+    if !d.join("status.json").exists() {
+        return Err(format!("{} bukan folder state Khandaq", d.display()));
+    }
+    std::fs::write(d.join(n), "").map_err(|e| e.to_string())
+}
+
+pub fn matikan(d: &Path) -> Result<(), String> {
+    tulis_tanda(d, "MATI")
+}
+
+pub fn nyalakan(d: &Path) -> Result<(), String> {
+    match std::fs::remove_file(d.join("MATI")) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
+    }
+}
+
+pub fn minta_batal(d: &Path, id: &str) -> Result<(), String> {
+    if id != "semua" && id.parse::<u64>().is_err() {
+        return Err("id harus angka atau semua".into());
+    }
+    std::fs::create_dir_all(d.join("batal")).map_err(|e| e.to_string())?;
+    tulis_tanda(d, &format!("batal/{id}"))
 }
 
 #[cfg(test)]

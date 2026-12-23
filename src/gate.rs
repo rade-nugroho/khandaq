@@ -121,7 +121,7 @@ pub fn boleh_menahan(d: &Path, pantau: bool, now: Ms) -> Result<(), String> {
     let mulai: Option<Ms> = std::fs::read_to_string(&f).ok().and_then(|s| s.trim().parse().ok());
     if pantau {
         if mulai.is_none() {
-            std::fs::create_dir_all(d).and_then(|_| std::fs::write(&f, now.to_string())).map_err(|e| e.to_string())?;
+            std::fs::create_dir_all(d).and_then(|_| std::fs::write(&f, now.to_string())).map_err(|e| format!("folder state {}: {e}", d.display()))?;
         }
         return Ok(());
     }
@@ -133,7 +133,7 @@ pub fn boleh_menahan(d: &Path, pantau: bool, now: Ms) -> Result<(), String> {
 
 pub fn jalan(k: Konfig) -> Result<(), String> {
     boleh_menahan(&k.state, k.batas.pantau, now_ms())?;
-    let o = bangun(&k).map_err(|e| e.to_string())?;
+    let o = bangun(&k).map_err(|e| format!("folder state {}: {e}", k.state.display()))?;
     for f in k.log.clone() {
         let o = o.clone();
         std::thread::spawn(move || ikuti(&f, &o));
@@ -180,7 +180,7 @@ pub fn detak(o: &Bersama, d: &Path, now: Ms) -> std::io::Result<()> {
     let (baru, status, rute) = {
         let mut o = kunci(o);
         o.detak(now);
-        let aktif: Vec<Value> = o.penahan.daftar().into_values().map(|a| Value::obj().with("id", a.id as i64).with("aksi", a.aksi.nama()).with("target", a.aksi.target()).with("sampai", a.sampai as i64)).collect();
+        let aktif: Vec<Value> = o.penahan.daftar().into_values().map(|a| Value::obj().with("id", a.id as i64).with("aksi", a.aksi.nama()).with("target", a.aksi.target()).with("alasan", a.alasan.as_str()).with("sampai", a.sampai as i64)).collect();
         let s = Value::obj()
             .with("ts", now as i64)
             .with("mode", if o.penahan.mati { "mati" } else if o.penahan.batas.pantau { "pantau" } else { "tahan" })
@@ -266,10 +266,13 @@ pub fn layani(l: TcpListener, o: Bersama, k: Arc<Konfig>) {
     }
 }
 
-fn tangani(mut s: TcpStream, o: &Bersama, k: &Konfig) -> std::io::Result<()> {
+/// Method, path and headers (names in lower case).
+pub type Kepala = (String, String, Vec<(String, String)>);
+
+/// None: the client left, or sent too much and has been told so.
+pub fn kepala(s: &mut TcpStream) -> std::io::Result<Option<Kepala>> {
     s.set_read_timeout(Some(Duration::from_secs(5)))?;
     s.set_write_timeout(Some(Duration::from_secs(5)))?;
-    let asal = canonical(s.peer_addr()?.ip());
     let mut b = Vec::new();
     let mut buf = [0u8; 4096];
     let akhir = loop {
@@ -278,17 +281,24 @@ fn tangani(mut s: TcpStream, o: &Bersama, k: &Konfig) -> std::io::Result<()> {
         }
         let n = s.read(&mut buf)?;
         if n == 0 {
-            return Ok(());
+            return Ok(None);
         }
         b.extend_from_slice(&buf[..n]);
         if b.len() > 65_536 {
-            return tulis(&s, 431, &[], "");
+            return tulis(s, 431, &[], "").map(|_| None);
         }
     };
     let teks = String::from_utf8_lossy(&b[..akhir]).to_string();
     let mut baris = teks.split("\r\n");
-    let jalur = baris.next().and_then(|l| l.split(' ').nth(1)).unwrap_or("").to_string();
-    let h: Vec<(String, String)> = baris.filter_map(|l| l.split_once(':')).map(|(a, b)| (a.trim().to_lowercase(), b.trim().to_string())).collect();
+    let mut awal = baris.next().unwrap_or("").split(' ').map(String::from);
+    let (cara, jalur) = (awal.next().unwrap_or_default(), awal.next().unwrap_or_default());
+    let h = baris.filter_map(|l| l.split_once(':')).map(|(a, b)| (a.trim().to_lowercase(), b.trim().to_string())).collect();
+    Ok(Some((cara, jalur, h)))
+}
+
+fn tangani(mut s: TcpStream, o: &Bersama, k: &Konfig) -> std::io::Result<()> {
+    let asal = canonical(s.peer_addr()?.ip());
+    let Some((_, jalur, h)) = kepala(&mut s)? else { return Ok(()) };
     if jalur == "/sehat" {
         return tulis(&s, 200, &[], "ok");
     }
@@ -341,7 +351,7 @@ pub fn permintaan(h: &[(String, String)], asal: IpAddr, k: &Konfig) -> Option<Re
     })
 }
 
-fn tulis(mut s: &TcpStream, status: u16, headers: &[(String, String)], body: &str) -> std::io::Result<()> {
+pub fn tulis(mut s: &TcpStream, status: u16, headers: &[(String, String)], body: &str) -> std::io::Result<()> {
     let ket = match status { 200 => "OK", 403 => "Forbidden", 404 => "Not Found", 429 => "Too Many Requests", _ => "Error" };
     let mut t = format!("HTTP/1.1 {status} {ket}\r\nContent-Length: {}\r\nConnection: close\r\n", body.len());
     for (k, v) in headers {
@@ -386,6 +396,21 @@ mod tests {
         assert!(p(r#"{"ip_dikecualikan":["10.0.0.0/99"]}"#).is_some());
         assert!(p(r#"{"gerbang":true}"#).unwrap().contains("proxy"));
         assert!(Konfig::dari(&Value::obj()).unwrap().batas.pantau);
+    }
+
+    #[test]
+    fn an_unusable_state_folder_is_named() {
+        let k = konfig(true, "state-rusak");
+        let d = k.state.clone();
+        let sebut = |k: &Konfig| jalan(k.clone()).unwrap_err().contains(&*d.to_string_lossy());
+        // A plain file where the folder should be, then one where its subfolder should be.
+        std::fs::write(&d, "").unwrap();
+        assert!(sebut(&k));
+        std::fs::remove_file(&d).unwrap();
+        std::fs::create_dir(&d).unwrap();
+        std::fs::write(d.join("batal"), "").unwrap();
+        assert!(sebut(&k));
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

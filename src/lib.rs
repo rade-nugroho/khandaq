@@ -9,6 +9,7 @@ pub mod llm;
 pub mod mitre;
 pub mod model;
 pub mod otak;
+pub mod panel;
 pub mod parse;
 pub mod pindai;
 pub mod sim;
