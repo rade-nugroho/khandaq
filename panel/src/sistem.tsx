@@ -14,7 +14,7 @@ import {pixel, proportional, type TableColumn} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Brain, Drama, Fingerprint, Pause, Play, Search, ShieldBan, Swords, type LucideIcon} from 'lucide-react';
-import {HARI, angka, besar, jumlah, lama, pecahAlasan, sejakJam, useData, waktu, type Info, type Jam, type Keadaan, type Kejadian, type Lalu, type PanggilanAi, type Sumber} from './data';
+import {HARI, angka, besar, jumlah, lama, pecahAlasan, sejakJam, ukuran, useData, waktu, type Info, type Jam, type Keadaan, type Kejadian, type Lalu, type PanggilanAi, type Sumber} from './data';
 import {Angka, Kotak, Kutipan, Muat, Sasaran, Tabel, Titik, nomori, type Baris} from './halaman';
 import {SEBAB, judul} from './riwayat';
 
@@ -346,8 +346,6 @@ const ISI: Record<string, string> = {
   MATI: 'Tanda bahwa Khandaq sedang dimatikan',
   'khandaq.json': 'Pengaturan Khandaq',
 };
-const UKURAN = new Intl.NumberFormat('id-ID', {maximumFractionDigits: 1});
-const ukuran = (n: number) => (n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${UKURAN.format(n / 1024)} KB` : `${UKURAN.format(n / 1024 ** 2)} MB`);
 
 export const Berkas = () => (
   <Muat<{nama: string; ukuran: number; ubah: number}[]>

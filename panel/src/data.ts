@@ -68,7 +68,7 @@ export type Rute = {rute: string; perlu_login: boolean; publik: boolean; kebiasa
 /** The page says this once at the top, so the parts below stay quiet about it. */
 export const PUTUS = 'Panel tidak menjawab.';
 
-async function minta(url: string, method = 'GET', body?: string, batas = 5000) {
+async function minta(url: string, method = 'GET', body?: string | Blob, batas = 5000) {
   // Without a limit, a stalled tunnel would leave old data on screen as if live.
   const r = await fetch(url, {method, body, signal: AbortSignal.timeout(batas)}).catch(() => {
     throw new Error(PUTUS);
@@ -121,6 +121,11 @@ export async function kirim<T>(url: string, isi?: unknown): Promise<T | undefine
   return t ? JSON.parse(t) : undefined;
 }
 
+/** Sends a name or a pattern on the first line and what it is about below it. */
+export async function kirimByte<T>(url: string, kepala: string, isi: BlobPart): Promise<T> {
+  return (await minta(url, 'POST', new Blob([kepala.replaceAll('\n', ' '), '\n', isi]), 100_000)).json();
+}
+
 const WAKTU = new Intl.DateTimeFormat('id-ID', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit'});
 export const waktu = (ms: number) => WAKTU.format(ms);
 
@@ -132,6 +137,9 @@ export function lama(ms: number) {
 }
 
 export const angka = (n: number) => n.toLocaleString('id-ID');
+
+const UKURAN = new Intl.NumberFormat('id-ID', {maximumFractionDigits: 1});
+export const ukuran = (n: number) => (n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${UKURAN.format(n / 1024)} KB` : `${UKURAN.format(n / 1024 ** 2)} MB`);
 
 export const jumlah = (jam: Jam[], ...kunci: (keyof Jam)[]) => jam.reduce((n, j) => n + kunci.reduce((m, k) => m + (j[k] ?? 0), 0), 0);
 
