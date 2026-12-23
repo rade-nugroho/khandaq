@@ -13,6 +13,7 @@ pub mod otak;
 pub mod panel;
 pub mod parse;
 pub mod pindai;
+pub mod rawat;
 pub mod sim;
 pub mod tahan;
 pub mod umpan;

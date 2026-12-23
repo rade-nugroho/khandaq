@@ -1,0 +1,26 @@
+{
+  "state": "state/perawat",
+  "project": [
+    {
+      "nama": "toko-web",
+      "repo": "https://github.com/contoh/toko-web.git",
+      "cabang": "main",
+      "mode": "pantau",
+      "siapkan": ["npm", "ci"],
+      "tes": ["npm", "test"],
+      "perintah": ["npm install", "npm update", "npm ls", "npm view"],
+      "usang": ["npm", "outdated"],
+      "batas_usd": 2
+    },
+    {
+      "nama": "layanan-rust",
+      "repo": "https://github.com/contoh/layanan-rust.git",
+      "cabang": "main",
+      "mode": "pantau",
+      "tes": ["cargo", "test"],
+      "perintah": ["cargo update", "cargo check", "cargo tree"],
+      "usang": ["cargo", "update", "--dry-run", "--verbose"],
+      "batas_usd": 2
+    }
+  ]
+}

@@ -43,8 +43,9 @@ Satu proses Rust, tanpa paket luar.
 | **Penahan** | Memperlambat, memblokir, mencabut sesi, menyusun isolasi container | Tidak |
 | **Forensik** | Merekam sidik perilaku dari yang terpancing | Tidak |
 | **Sparring** | Menyerang aplikasi uji dan menyetel ambang | Tidak |
+| **Perawat** | Memperbarui paket dan membetulkan kode project | Ya, terkurung; pagarnya bukan LLM |
 
-LLM hanya bisa menaikkan kecurigaan, tidak pernah menurunkannya. Kalau API mati, menolak, atau dibohongi lewat isi log, penahanan berbasis aturan tetap jalan.
+Dalam menilai penyerang, LLM hanya bisa menaikkan kecurigaan, tidak pernah menurunkannya. Kalau API mati, menolak, atau dibohongi lewat isi log, penahanan berbasis aturan tetap jalan.
 
 ## Penilaian
 
@@ -148,6 +149,48 @@ Hanya ada empat tindakan: perlambat, blokir, cabut sesi, isolasi container. Tida
 - **Tombol mati:** `khandaq mati` melepas semuanya dalam sekitar satu detik.
 - **Catatan dan pembatalan:** semua tindakan masuk `audit.jsonl` dan bisa dibatalkan satu per satu atau sekaligus.
 - **Mode pantau** adalah bawaan, dan wajib 24 jam sebelum boleh menahan.
+
+## Perawat
+
+`khandaq rawat <rawat.json>` menjaga project tetap mutakhir: mencari paket yang punya celah atau usang, menyuruh AI menaikkan versinya dan membetulkan kode yang rusak, lalu memutuskan sendiri nasib hasilnya. Tujuannya project aman tanpa harus dijaga terus.
+
+**Perawat tidak pernah membaca lalu lintas penyerang.** Penyerang bisa menyelipkan perintah palsu di request, jadi AI yang membaca serangan tidak boleh bisa mengubah kode, dan sebaliknya.
+
+Urutan kerjanya, per project:
+
+1. Kloning bersih ke folder sementara. Folder kerja Anda tidak disentuh.
+2. Pindai dengan `osv-scanner`. Celah didahulukan; paket usang baru diurus kalau tidak ada celah.
+3. Jalankan tes sebelum apa pun diubah. Kalau sudah gagal dari awal, berhenti, karena hasilnya tidak akan bisa dinilai.
+4. AI (Claude Code, mode terkurung) mengubah versi dan kode.
+5. Commit, buang semua yang tidak ikut commit, lalu pindai dan tes ulang. Yang diuji persis yang akan digabung.
+6. Pagar memutuskan: gabung, pull request, atau buang.
+
+| Mode | Yang digabung sendiri |
+|---|---|
+| `pantau` (bawaan) | Tidak ada. Cuma melapor, tanpa AI dan tanpa biaya |
+| `campuran` | Tambalan celah yang cuma mengubah angka versi (lockfile, `package.json`, dan sejenisnya) dan tidak naik versi besar. Sisanya jadi pull request |
+| `otomatis` | Semua yang lolos pagar, termasuk versi besar dan perubahan kode |
+
+### Pagar
+
+Dinilai dari isi commit, bukan dari laporan AI.
+
+**Dibuang, di mode apa pun:** tes gagal; celah tidak berkurang atau muncul celah baru; menyentuh berkas berawalan titik (CI, `.npmrc`, `.cargo`, `.env`) atau `osv-scanner.toml`; menambah symlink atau submodule; menambah teks yang berbentuk rahasia.
+
+**Tidak digabung sendiri, jadi pull request:** project tanpa tes; ada paket yang muncul atau hilang; versi turun; asal paket baru; tes dihapus atau dilewati; skrip pemasangan ditambah; lebih dari 10 berkas atau 300 baris di luar lockfile; versi yang umurnya di bawah 7 hari dan bukan versi perbaikan resmi celahnya; umur versi tidak bisa dicek.
+
+**Peninjau:** kalau kodenya berubah, AI kedua yang tidak punya alat apa pun membaca diff-nya. Ragu atau gagal dihubungi berarti pull request.
+
+Penggabungan cuma fast-forward, tidak pernah memaksa. Kalau `main` sudah bergerak atau dilindungi, hasilnya jadi pull request. `khandaq mati <state>` menghentikan Perawat sebelum langkah berikutnya.
+
+### Batas Perawat
+
+- **Menggabung bisa berarti memasang.** Kalau server Anda memasang otomatis dari `main`, mode `otomatis` ikut memasang ke server.
+- **Tes menjalankan kode paket baru di komputer ini,** sebelum umurnya dicek. Token di variabel lingkungan dibuang dulu, tapi kunci SSH dan login `gh` tetap terjangkau. Di server, jalankan dengan pengguna terpisah.
+- **Sebagus tesnya.** Kerusakan yang tidak ditangkap tes akan ikut tergabung.
+- **Belum ada:** paket sistem (`apt`), sertifikat, dan rollback setelah dipasang.
+
+Pilihan lain: Dependabot atau Renovate. Keduanya matang untuk menaikkan versi, tapi tidak membetulkan kode yang rusak karenanya, dan itu inti permintaannya.
 
 ## Panel
 
