@@ -13,7 +13,7 @@ Butuh Rust 1.85+. Tidak ada paket luar.
 ```sh
 cargo test
 cargo build --release
-./target/release/khandaq uji                              # 12 penyerang simulasi, di memori
+./target/release/khandaq uji                              # 13 penyerang simulasi, di memori
 python3 uji/loopback.py target/release/khandaq            # binary asli lewat HTTP di 127.0.0.1
 python3 uji/perawat.py target/release/khandaq             # Perawat di repo git sementara, AI tiruan
 ./target/release/khandaq pindai /folder/hasil-build       # rahasia bocor, source map, file menyamar
