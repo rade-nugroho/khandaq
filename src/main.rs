@@ -230,6 +230,9 @@ fn uji() {
         let k: std::collections::BTreeSet<_> = hasil.iter().flatten().flat_map(|x| x[i].korban.iter().copied()).collect();
         println!("\n{n}: {} request pengguna wajar, {} ditolak, {} diperlambat. Kena: {}", s(|h| h.biasa), s(|h| h.biasa_ditolak), s(|h| h.biasa_lambat), if k.is_empty() { "tidak ada".into() } else { k.into_iter().collect::<Vec<_>>().join(", ") });
     }
+    for (p, h) in sim::PENYERANG.iter().zip(&hasil).filter(|x| x.0.cek_kontrol) {
+        println!("\nUmpan dikenali {} lewat path karangan: {} dari {} hari.", p.nama, h.iter().filter(|x| x[0].umpan_ketahuan).count(), h.len());
+    }
     // Forensics: do two visits by the same planner match, and different ones not?
     let kasus: Vec<(usize, &Value)> = hasil.iter().enumerate().flat_map(|(i, h)| h.iter().flat_map(move |x| x[0].kasus.iter().map(move |k| (i, k)))).collect();
     // The ARTEX-shaped ones share one planner and differ in speed and addresses.

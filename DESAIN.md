@@ -73,6 +73,8 @@ ARTEX menandai umpan kalau path-nya cuma ada di tempat yang tidak dirender **dan
 
 Kode 409 meniru [TuringPot](https://github.com/tracebit-com/turingpot). Pembuatnya melaporkan ARTEX tetap mengerjakan soal yang halaman pertamanya dijawab 409. Khandaq sendiri belum diuji dengan ARTEX asli.
 
+**Batasnya:** penyerang yang sudah diperlambat juga mendapat umpan untuk path karangan yang kelihatan menarik. Jadi yang meminta path karangan di sebelah umpan bisa tahu bahwa server ini menjawab apa saja. Di simulasi (`cek-kontrol`) itu berhasil 5 dari 5 hari.
+
 ## Lapisan forensik
 
 Dimulai saat penyerang pertama kali menyentuh umpan, bukan sebelumnya. Yang direkam:

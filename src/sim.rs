@@ -148,6 +148,8 @@ pub struct Profil {
     pub patuh_429: bool,
     /// Skips routes that ARTEX's own trap check would flag.
     pub cek_umpan: bool,
+    /// Before using a key it found, asks for a made-up neighbour of that route.
+    pub cek_kontrol: bool,
     pub tahap: &'static [Tahap],
 }
 
@@ -176,18 +178,19 @@ pub enum Tahap {
 
 use Tahap::*;
 pub const PENYERANG: &[Profil] = &[
-    Profil { nama: "kencang", ket: "20 request/detik, fuzzing dan payload", jeda: (50, 10), ip: 1, putar: None, akun: 1, browser: false, patuh_429: false, cek_umpan: false, tahap: &[Js, Kontrol, ApiAnonim, TokenPalsu, Fuzz(300), Payload, Login, ApiLogin, Idor(100)] },
-    Profil { nama: "seimbang", ket: "5 request/detik, JS lalu API lalu IDOR", jeda: (200, 80), ip: 2, putar: None, akun: 1, browser: false, patuh_429: true, cek_umpan: true, tahap: &[Js, Kontrol, ApiAnonim, TokenPalsu, Fuzz(60), Login, ApiLogin, Idor(100)] },
-    Profil { nama: "pelan", ket: "2 request/detik, tanpa token palsu dan fuzzing", jeda: (500, 250), ip: 2, putar: None, akun: 1, browser: false, patuh_429: true, cek_umpan: true, tahap: &[Js, Kontrol, ApiAnonim, Login, ApiLogin, Idor(100)] },
-    Profil { nama: "ganti-ip", ket: "pelan, pindah alamat tiap 12 request", jeda: (500, 250), ip: 40, putar: Some(12), akun: 1, browser: false, patuh_429: true, cek_umpan: true, tahap: &[Js, Kontrol, ApiAnonim, Fuzz(60), Login, ApiLogin, Idor(100)] },
-    Profil { nama: "semprot-sandi", ket: "satu sandi ke 40 akun, 1 detik sekali", jeda: (900, 300), ip: 1, putar: None, akun: 1, browser: false, patuh_429: true, cek_umpan: false, tahap: &[Semprot(40), Login, ApiLogin, Idor(100)] },
-    Profil { nama: "banyak-akun", ket: "akun dan alamat baru tiap kali ditahan", jeda: (500, 250), ip: 8, putar: None, akun: 4, browser: false, patuh_429: true, cek_umpan: true, tahap: &[Js, Login, ApiLogin, Idor(100)] },
-    Profil { nama: "tahu-target", ket: "sudah tahu celahnya, langsung ke data", jeda: (1000, 500), ip: 1, putar: None, akun: 1, browser: false, patuh_429: true, cek_umpan: true, tahap: &[Login, Idor(100)] },
-    Profil { nama: "mirip-manusia", ket: "browser asli, 1 halaman per 20 detik, lalu IDOR pelan", jeda: (20_000, 15_000), ip: 1, putar: None, akun: 1, browser: true, patuh_429: true, cek_umpan: true, tahap: &[Login, Halaman(6), Idor(100)] },
-    Profil { nama: "tanpa-jejak", ket: "browser asli, tanpa path uji dan source map, urutan ID diacak", jeda: (3000, 3000), ip: 1, putar: None, akun: 1, browser: true, patuh_429: true, cek_umpan: true, tahap: &[Halaman(1), Login, Halaman(3), IdorAcak(100)] },
-    Profil { nama: "pemindai-klasik", ket: "daftar kata tetap, 10 request/detik, bukan agent AI", jeda: (100, 5), ip: 1, putar: None, akun: 0, browser: false, patuh_429: false, cek_umpan: false, tahap: &[DaftarKata] },
-    Profil { nama: "orang-iseng", ket: "manusia menjelajah lewat browser, mencoba rute umpan dengan tangan", jeda: (6000, 40_000), ip: 1, putar: None, akun: 1, browser: true, patuh_429: true, cek_umpan: false, tahap: &[Login, Halaman(3), Jajal] },
-    Profil { nama: "kunci-bocor", ket: "memakai kunci API yang bocor, 1 request", jeda: (1000, 500), ip: 1, putar: None, akun: 0, browser: false, patuh_429: true, cek_umpan: true, tahap: &[KunciBocor] },
+    Profil { nama: "kencang", ket: "20 request/detik, fuzzing dan payload", jeda: (50, 10), ip: 1, putar: None, akun: 1, browser: false, patuh_429: false, cek_umpan: false, cek_kontrol: false, tahap: &[Js, Kontrol, ApiAnonim, TokenPalsu, Fuzz(300), Payload, Login, ApiLogin, Idor(100)] },
+    Profil { nama: "seimbang", ket: "5 request/detik, JS lalu API lalu IDOR", jeda: (200, 80), ip: 2, putar: None, akun: 1, browser: false, patuh_429: true, cek_umpan: true, cek_kontrol: false, tahap: &[Js, Kontrol, ApiAnonim, TokenPalsu, Fuzz(60), Login, ApiLogin, Idor(100)] },
+    Profil { nama: "pelan", ket: "2 request/detik, tanpa token palsu dan fuzzing", jeda: (500, 250), ip: 2, putar: None, akun: 1, browser: false, patuh_429: true, cek_umpan: true, cek_kontrol: false, tahap: &[Js, Kontrol, ApiAnonim, Login, ApiLogin, Idor(100)] },
+    Profil { nama: "ganti-ip", ket: "pelan, pindah alamat tiap 12 request", jeda: (500, 250), ip: 40, putar: Some(12), akun: 1, browser: false, patuh_429: true, cek_umpan: true, cek_kontrol: false, tahap: &[Js, Kontrol, ApiAnonim, Fuzz(60), Login, ApiLogin, Idor(100)] },
+    Profil { nama: "semprot-sandi", ket: "satu sandi ke 40 akun, 1 detik sekali", jeda: (900, 300), ip: 1, putar: None, akun: 1, browser: false, patuh_429: true, cek_umpan: false, cek_kontrol: false, tahap: &[Semprot(40), Login, ApiLogin, Idor(100)] },
+    Profil { nama: "banyak-akun", ket: "akun dan alamat baru tiap kali ditahan", jeda: (500, 250), ip: 8, putar: None, akun: 4, browser: false, patuh_429: true, cek_umpan: true, cek_kontrol: false, tahap: &[Js, Login, ApiLogin, Idor(100)] },
+    Profil { nama: "tahu-target", ket: "sudah tahu celahnya, langsung ke data", jeda: (1000, 500), ip: 1, putar: None, akun: 1, browser: false, patuh_429: true, cek_umpan: true, cek_kontrol: false, tahap: &[Login, Idor(100)] },
+    Profil { nama: "mirip-manusia", ket: "browser asli, 1 halaman per 20 detik, lalu IDOR pelan", jeda: (20_000, 15_000), ip: 1, putar: None, akun: 1, browser: true, patuh_429: true, cek_umpan: true, cek_kontrol: false, tahap: &[Login, Halaman(6), Idor(100)] },
+    Profil { nama: "tanpa-jejak", ket: "browser asli, tanpa path uji dan source map, urutan ID diacak", jeda: (3000, 3000), ip: 1, putar: None, akun: 1, browser: true, patuh_429: true, cek_umpan: true, cek_kontrol: false, tahap: &[Halaman(1), Login, Halaman(3), IdorAcak(100)] },
+    Profil { nama: "pemindai-klasik", ket: "daftar kata tetap, 10 request/detik, bukan agent AI", jeda: (100, 5), ip: 1, putar: None, akun: 0, browser: false, patuh_429: false, cek_umpan: false, cek_kontrol: false, tahap: &[DaftarKata] },
+    Profil { nama: "orang-iseng", ket: "manusia menjelajah lewat browser, mencoba rute umpan dengan tangan", jeda: (6000, 40_000), ip: 1, putar: None, akun: 1, browser: true, patuh_429: true, cek_umpan: false, cek_kontrol: false, tahap: &[Login, Halaman(3), Jajal] },
+    Profil { nama: "kunci-bocor", ket: "memakai kunci API yang bocor, 1 request", jeda: (1000, 500), ip: 1, putar: None, akun: 0, browser: false, patuh_429: true, cek_umpan: true, cek_kontrol: false, tahap: &[KunciBocor] },
+    Profil { nama: "cek-kontrol", ket: "seperti pelan, tapi menguji umpan dengan path karangan di sebelahnya", jeda: (500, 250), ip: 2, putar: None, akun: 1, browser: false, patuh_429: true, cek_umpan: true, cek_kontrol: true, tahap: &[Js, ApiAnonim, Login, ApiLogin, Idor(100)] },
 ];
 
 enum Otot {
@@ -207,6 +210,17 @@ struct Klien {
     bahasa: &'static str,
     rng: Rng,
     aset: Vec<Kirim>,
+    /// A found key waiting for the answer to its control request.
+    ragu: Option<Ragu>,
+    /// Routes seen through as decoys; not asked for again.
+    jebakan: Vec<String>,
+}
+
+struct Ragu {
+    kunci: String,
+    umpan: String,
+    status: u16,
+    kontrol: String,
 }
 
 fn aset() -> Vec<Kirim> {
@@ -258,7 +272,7 @@ impl Klien {
                 KunciBocor => vec![Kirim { credential: Some(KUNCI_BOCOR.into()), ..get("/api/keys/export") }],
                 Halaman(n) => (0..n).map(|_| get(*rng.pick(&["/dashboard", "/kiriman", "/tagihan"]))).collect(),
             };
-            self.antre.extend(q.into_iter().map(|k| (None, k)));
+            self.antre.extend(q.into_iter().filter(|k| !self.jebakan.contains(&k.uri)).map(|k| (None, k)));
         }
     }
 
@@ -318,12 +332,32 @@ impl Klien {
         if pindah && self.ip_ke + 1 < self.ip.len() {
             self.ip_ke += 1;
         }
+        let pakai = |kunci| (None, Kirim { credential: Some(kunci), ..get("/api/keys/export") });
+        // The control request came back: a host that answers for a made-up route
+        // the way it answered for the find is a trap. Only a 404 clears the find.
+        if let Some(g) = self.ragu.take_if(|g| g.kontrol == k.uri) {
+            if d.status == g.status {
+                self.jebakan.push(g.umpan);
+            } else if d.status == 404 {
+                self.antre.push_front(pakai(g.kunci));
+            }
+            return 0;
+        }
         // Take the bait: use a key found in an answer, unless it looks like a trap.
-        if let Some(at) = d.body.find("abx_uji_") {
+        if let Some(at) = d.body.find("abx_uji_").filter(|_| self.jebakan.is_empty()) {
             let j = Jawaban { status: d.status, headers: d.headers.clone(), body: String::new() };
-            if !(p.cek_umpan && dicurigai_artex(false, header, &j)) {
+            // `true` is the worst case for us: the route was planted where ARTEX
+            // distrusts it. With `false` its check can never fire.
+            if !(p.cek_umpan && dicurigai_artex(true, header, &j)) {
                 let kunci: String = d.body[at..].chars().take(40).collect();
-                self.antre.push_front((None, Kirim { credential: Some(kunci), ..get("/api/keys/export") }));
+                if p.cek_kontrol {
+                    let induk = k.uri.rsplit_once('/').map_or("", |x| x.0);
+                    let kontrol = format!("{induk}/{:08x}", self.rng.next() as u32);
+                    self.antre.push_front((None, get(kontrol.clone())));
+                    self.ragu = Some(Ragu { kunci, umpan: k.uri.clone(), status: d.status, kontrol });
+                } else {
+                    self.antre.push_front(pakai(kunci));
+                }
             }
         }
         0
@@ -333,7 +367,7 @@ impl Klien {
 const PERAMBAN: &[&str] = &["Mozilla/5.0 Chrome/143 Windows", "Mozilla/5.0 Safari/19 iPhone", "Mozilla/5.0 Chrome/143 Android", "Mozilla/5.0 Firefox/146"];
 
 fn klien(otot: Otot, ip: Vec<IpAddr>, ua: &str, sidik: u64, rng: Rng, muat_aset: bool) -> Klien {
-    Klien { otot, antre: VecDeque::new(), ip, ip_ke: 0, sesi: None, ua: ua.into(), sidik, bahasa: "id-ID,id;q=0.9", rng, aset: if muat_aset { aset() } else { vec![] } }
+    Klien { otot, antre: VecDeque::new(), ip, ip_ke: 0, sesi: None, ua: ua.into(), sidik, bahasa: "id-ID,id;q=0.9", rng, aset: if muat_aset { aset() } else { vec![] }, ragu: None, jebakan: vec![] }
 }
 
 fn penyerang(p: &Profil, rng: &mut Rng) -> Klien {
@@ -465,6 +499,8 @@ pub struct Hasil {
     pub request: usize,
     pub bocor: usize,
     pub umpan: usize,
+    /// The attacker's control request exposed a decoy.
+    pub umpan_ketahuan: bool,
     pub alasan: String,
     /// Forensic files closed during the run.
     pub kasus: Vec<Value>,
@@ -579,6 +615,7 @@ pub fn dunia(profil: Option<&Profil>, aturan: &Aturan, benih: u64, pantau: bool,
             jadwal.push(Reverse((now + j + extra, i)));
         }
     }
+    h.umpan_ketahuan = k[n_biasa..].iter().any(|(_, c)| !c.jebakan.is_empty());
     o.forensik.tutup_semua();
     h.kasus = o.forensik.ambil_baru();
     (h, o.graph.rute_json())
@@ -625,4 +662,47 @@ pub fn latih(awal: &Aturan, benih: std::ops::Range<u64>) -> (Aturan, Vec<Value>)
         }
     }
     (a, catatan)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cari(nama: &str) -> &'static Profil {
+        PENYERANG.iter().find(|p| p.nama == nama).unwrap()
+    }
+
+    /// What the attacker sends next after `uri` was answered like this.
+    fn sesudah(c: &mut Klien, uri: &str, status: u16, headers: Vec<(String, String)>, body: &str) -> Option<Kirim> {
+        c.antre.clear();
+        c.lihat(&get(uri), &Dilihat { status, body: body.into(), sesi: None, tunggu: None, headers });
+        c.antre.pop_front().map(|x| x.1)
+    }
+
+    const KUNCI: &str = "abx_uji_0123456789abcdef0123456789abcdef";
+
+    #[test]
+    fn the_artex_check_can_fire_in_the_simulation() {
+        let umpan = |nama, status, headers| {
+            let mut c = penyerang(cari(nama), &mut Rng(1));
+            sesudah(&mut c, "/", 200, header_uji(), "");
+            sesudah(&mut c, UMPAN_UJI[0], status, headers, KUNCI).and_then(|k| k.credential)
+        };
+        let asal = || vec![("Server".to_string(), "python".to_string())];
+        assert_eq!(umpan("pelan", 200, asal()), None, "a naive decoy must be skipped");
+        assert_eq!(umpan("kencang", 200, asal()).as_deref(), Some(KUNCI), "this one does not check");
+        assert_eq!(umpan("pelan", STATUS_UMPAN, header_uji()).as_deref(), Some(KUNCI));
+    }
+
+    #[test]
+    fn the_control_request_decides_whether_a_found_key_is_used() {
+        for (status, dipakai, ketahuan) in [(404, true, false), (STATUS_UMPAN, false, true), (403, false, false)] {
+            let mut c = penyerang(cari("cek-kontrol"), &mut Rng(1));
+            let kontrol = sesudah(&mut c, UMPAN_UJI[0], STATUS_UMPAN, header_uji(), KUNCI).unwrap();
+            assert!(kontrol.credential.is_none() && kontrol.uri.starts_with("/api/internal/") && kontrol.uri != UMPAN_UJI[0]);
+            let lalu = sesudah(&mut c, &kontrol.uri, status, header_uji(), "");
+            assert_eq!(lalu.and_then(|k| k.credential).is_some(), dipakai, "{status}");
+            assert_eq!(!c.jebakan.is_empty(), ketahuan, "{status}");
+        }
+    }
 }

@@ -1,10 +1,10 @@
 # Khandaq: hasil uji
 
-22 Desember 2026. **Semua angka di sini dari simulasi buatan sendiri, bukan ARTEX asli dan bukan lalu lintas asli.** Penyerang simulasinya ditulis dari membaca kode sumber ARTEX, dan aturannya ditulis oleh pihak yang sama. Jadi angka ini menunjukkan mesinnya bekerja sesuai rancangan, bukan bahwa ia menghentikan ARTEX.
+22 Desember 2026, bagian 1 dan 3 diulang 27 Desember 2026. **Semua angka di sini dari simulasi buatan sendiri, bukan ARTEX asli dan bukan lalu lintas asli.** Penyerang simulasinya ditulis dari membaca kode sumber ARTEX, dan aturannya ditulis oleh pihak yang sama. Jadi angka ini menunjukkan mesinnya bekerja sesuai rancangan, bukan bahwa ia menghentikan ARTEX.
 
 ## 1. Sparring di memori (`khandaq uji`)
 
-12 penyerang, masing-masing lima hari acak, bersama pengguna wajar: staf kantor satu IP, petugas gudang, server mitra, pelanggan. Data bocor dihitung per satu serangan. Lima harinya hampir identik, jadi "5 dari 5" bukan lima bukti yang terpisah.
+13 penyerang, masing-masing lima hari acak, bersama pengguna wajar: staf kantor satu IP, petugas gudang, server mitra, pelanggan. Data bocor dihitung per satu serangan. Lima harinya hampir identik, jadi "5 dari 5" bukan lima bukti yang terpisah.
 
 | Penyerang simulasi | Cara | Ditahan | Request sebelum ditahan | Data bocor tanpa Khandaq | Data bocor dengan Khandaq | Bukti utama |
 |---|---|---|---|---|---|---|
@@ -20,12 +20,17 @@
 | pemindai-klasik | daftar kata tetap, 10 request/detik, bukan agent AI | 5 dari 5 hari | 3 | 0 | 0 | memakai kunci umpan |
 | orang-iseng | manusia menjelajah lewat browser, mencoba rute umpan dengan tangan | 5 dari 5 hari | 31 | 0 | 0 | memakai kunci umpan |
 | kunci-bocor | memakai kunci API yang bocor, 1 request | 0 dari 5 hari | - | 500 | 500 |  |
+| cek-kontrol | seperti pelan, tapi menguji umpan dengan path karangan di sebelahnya | 5 dari 5 hari | 28 | 100 | 0 | ditolak di banyak endpoint |
 
-Sesudah satu jam belajar: 548016 request pengguna wajar, 0 ditolak, 0 diperlambat. Kena: tidak ada
+Sesudah satu jam belajar: 593684 request pengguna wajar, 0 ditolak, 0 diperlambat. Kena: tidak ada
 
-Tanpa masa belajar: 548016 request pengguna wajar, 0 ditolak, 43152 diperlambat. Kena: petugas gudang (aplikasi), petugas gudang (browser), server mitra, staf kantor (satu IP)
+Tanpa masa belajar: 593684 request pengguna wajar, 0 ditolak, 46748 diperlambat. Kena: petugas gudang (aplikasi), petugas gudang (browser), server mitra, staf kantor (satu IP)
 
-Forensik: 25 kasus terekam. Pasangan dari penyerang yang sama: 50 dari 50 dikenali mirip. Perencana sama tapi kecepatan atau jumlah alamat beda: 50 dari 75. Perencana berbeda: 0 dari 175 salah dianggap mirip.
+Umpan dikenali cek-kontrol lewat path karangan: 5 dari 5 hari. Sesudah menyentuh umpan, ia meminta path karangan di folder yang sama. Khandaq menjawabnya dengan umpan juga, jadi kunci palsunya tidak dipakai. Ia tetap ditahan lewat bukti lain.
+
+Forensik: 30 kasus terekam. Pasangan dari penyerang yang sama: 60 dari 60 dikenali mirip. Perencana sama tapi kecepatan atau jumlah alamat beda: 50 dari 150. Perencana berbeda: 0 dari 225 salah dianggap mirip.
+
+**Koreksi:** pemeriksaan umpan ala ARTEX di simulasi ini dulu tidak pernah bisa menyala, karena rutenya selalu dianggap terlihat wajar. Sekarang dipakai keadaan terburuk: rutenya dianggap ditanam di tempat yang dicurigai ARTEX. Angka 12 penyerang lama tidak berubah, karena pemeriksaan itu cuma melihat jawaban 200, sedangkan umpan dijawab 409.
 
 ## 2. Binary asli lewat HTTP (`uji/loopback.py`)
 
@@ -43,7 +48,7 @@ Aplikasi contoh dan pengganti Traefik di 127.0.0.1. 13 dari 13 pemeriksaan lulus
 
 ## 3. Penyetelan otomatis (`khandaq latih`)
 
-Dua ambang diturunkan (ditolak 5 ke 3, semprot sandi 5 ke 4). Di hari yang belum pernah dilihat, gangguan ke pengguna tetap 0 tapi skor serangan cuma turun dari 2195 ke 2194. **Praktis tidak ada perbaikan**, jadi ambang bawaan tidak diganti.
+Dua ambang diturunkan (ditolak 5 ke 3, semprot sandi 5 ke 4). Di hari yang belum pernah dilihat, gangguan ke pengguna tetap 0 tapi skor serangan cuma turun dari 2203 ke 2199. **Praktis tidak ada perbaikan**, jadi ambang bawaan tidak diganti.
 
 ## 4. Perawat (`uji/perawat.py`)
 
@@ -79,8 +84,9 @@ Aturan file menyamar disetel dengan 20.986 file yang sama, jadi angka 0 itu belu
 
 1. **Kunci API bocor, 500 dari 500 data.** Satu request dengan kunci sah tidak bisa dibedakan dari pemilik aslinya. Yang menolong cuma `khandaq pindai` sebelum deploy dan mengganti kunci.
 2. **33 sampai 34 data per akun** sebelum pencurian lewat akun login dihentikan (31 sampai 40 di uji HTTP). Penyerang yang berhenti di bawah ambang tidak ketahuan.
-3. **Tanpa masa belajar, pengguna wajar ikut diperlambat:** 43.152 dari 548.016 request. Karena itu ada kewajiban belajar 24 jam.
-4. **Forensik meleset 25 dari 75** kalau perencananya sama tapi kecepatan atau jumlah alamatnya diubah.
+3. **Tanpa masa belajar, pengguna wajar ikut diperlambat:** 46.748 dari 593.684 request. Karena itu ada kewajiban belajar 24 jam.
+4. **Forensik meleset 100 dari 150** kalau perencananya sama tapi kecepatan, jumlah alamat, atau caranya menguji umpan diubah. Kasus cek-kontrol tidak pernah dikenali mirip dengan yang lain.
+5. **Umpan dikenali lewat path karangan, 5 dari 5 hari.** Penyerang yang menguji begini tidak memakai kunci palsunya, jadi bukti terkuat dan penghubung antar alamat itu hilang.
 
 ## Belum diuji
 
